@@ -19,6 +19,33 @@ from .model import (
 MANUFACTURING_ADAPTER_VERSION = "domain-to-manufacturing-adapter-1.4.0"
 
 
+def canonical_bookcase_design(design_result: Any) -> Any | None:
+    """Return the rebuilt bookcase only when every manufacturing-relevant field matches."""
+
+    try:
+        from custombuild_domain import BookcaseDesignSpec, build_bookcase
+
+        spec = BookcaseDesignSpec.model_validate(getattr(design_result, "spec", None))
+        canonical = build_bookcase(spec)
+    except (TypeError, ValueError):
+        return None
+    if any(
+        getattr(design_result, field, None) != getattr(canonical, field)
+        for field in (
+            "design_hash",
+            "engine_version",
+            "template_version",
+            "spec",
+            "parts",
+            "joints",
+            "assembly_graph",
+            "total_weight_g",
+        )
+    ):
+        return None
+    return canonical
+
+
 @runtime_checkable
 class DesignResultLike(Protocol):
     @property

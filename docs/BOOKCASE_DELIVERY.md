@@ -1,5 +1,19 @@
 # Slutleveranslogg · bokhylla
 
+## 2 december 2026 · mätblad och lastdeklaration · v25
+
+`/furniture?family=shelving` öppnar hyllverktyget. Välj **Öppna valnötsbokhylla med sex gångjärnsluckor**. Under **Kundens yttermått och listutrymme** kan du välja **Använd lika fack i hela millimeter**. Välj det igen efter en ändrad fackindelning om du vill ha hela millimeter även i den nya revisionen.
+
+| Hela fackmått vid 4 340 mm installationsbredd | Sex fack | Sju fack |
+| --- | ---: | ---: |
+| Stombredd | 4 278 mm | 4 274 mm |
+| Sidmån vänster och höger | 31 mm per sida | 33 mm per sida |
+| Antal hyllplan × kaplängd | 30 × 704 mm | 35 × 602 mm |
+| Luckbredd | 688 mm | 586 mm |
+
+I v25 kontrolleras färdig luckbredd mot J95-gränsen på 800 mm och fingergreppets genomgång på varje lucka. Tomt fält för last per meter måste fyllas i före beredning av en hylla med hyllrader. Verkstadens provprotokoll anger vilka ytor som ingår i den deklarerade lasten. `inspection/fackprov.zip` innehåller ett fack för separat provning. Typunderlag för automatisk orderfrisläppning återstår.
+
+
 ## 18 november 2026 · hela fackmått och fysiskt delprov · v24
 
 Utgångspunkt är v23 på `73a696b` i [PR 28](https://github.com/pilotens/Custombuild/pull/28).

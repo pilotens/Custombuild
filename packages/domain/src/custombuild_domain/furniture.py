@@ -230,16 +230,18 @@ class ShelvingIntent(FrozenModel):
             and self.shelf_load_per_metre_n is None
         )
 
+    def linear_shelf_load_n(self, width_um: int) -> int:
+        """Round the declared linear load up over a whole carcass or a single module."""
+        if self.missing_linear_load:
+            raise ValueError(
+                "Ange nyttolast per meter för bokhyllan. Noll måste anges uttryckligen."
+            )
+        return (width_um * (self.shelf_load_per_metre_n or 0) + 999_999) // 1_000_000
+
     @property
     def resolved_shelf_load_n(self) -> int:
         if self.shelf_load_basis == "per_metre":
-            if self.missing_linear_load:
-                raise ValueError(
-                    "Ange nyttolast per meter för bokhyllan. Noll måste anges uttryckligen."
-                )
-            # Include the full carcass width rather than subtracting dividers:
-            # this does not understate a uniformly loaded row. Round upwards.
-            return (self.width_um * (self.shelf_load_per_metre_n or 0) + 999_999) // 1_000_000
+            return self.linear_shelf_load_n(self.width_um)
         return self.shelf_load_n
 
 

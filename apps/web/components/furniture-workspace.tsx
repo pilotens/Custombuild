@@ -67,6 +67,16 @@ const defaultProjectNames: Record<FurnitureFamily, string> = {
   table: "Mitt bord", shelving: "Mitt hyllsystem",
 };
 
+const tabletopLoad = { field: "top_load_n", label: "Last på skivan (kg)" } as const;
+const loadInputs = {
+  table: tabletopLoad,
+  dining_table: tabletopLoad,
+  chair: { field: "seat_load_n", label: "Önskad last på sitsen (kg)" },
+  chest_of_drawers: { field: "drawer_load_n", label: "Last per låda (kg)" },
+  shelving: { field: "shelf_load_n", label: "Last per hel hyllrad (kg)" },
+  shelvingPerMetre: { field: "shelf_load_per_metre_n", label: "Last per meter hyllrad (kg/m)" },
+} as const;
+
 export function FurnitureStudio({ api, principal, initialFamily = "table", initialProject }: { api: CustombuildApiClient; principal: CurrentPrincipal; initialFamily?: FurnitureFamily; initialProject?: string }) {
   const [workspace, setWorkspace] = useState(() => newFurnitureWorkspace(initialFamily));
   const [baseline, setBaseline] = useState(() => fingerprint(newFurnitureWorkspace(initialFamily)));
@@ -121,12 +131,9 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
   const longestBlanks = carcassStock?.parts.filter(part =>
     part.along_grain_um && part.along_grain_um === carcassStock.minimum_along_grain_um);
   const exceedsExportLimit = (preview?.design.parts.length ?? 0) > 128;
-  const linearShelfLoad = intent.family === "shelving" && intent.shelf_load_basis === "per_metre";
-  const loadField = intent.family === "chair" ? "seat_load_n"
-    : ["table", "dining_table"].includes(intent.family) ? "top_load_n"
-    : intent.family === "chest_of_drawers" ? "drawer_load_n"
-    : linearShelfLoad ? "shelf_load_per_metre_n" : "shelf_load_n";
-  const loadN = intent[loadField];
+  const loadInput = intent.family === "shelving" && intent.shelf_load_basis === "per_metre"
+    ? loadInputs.shelvingPerMetre : loadInputs[intent.family];
+  const loadN = intent[loadInput.field];
   const update = (next: FurnitureWorkspace) => {
     mutationEpoch.current += 1;
     setWorkspace(next); setPreview(undefined); setError(undefined); setNotice(undefined);
@@ -427,8 +434,7 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
             <option value="per_row">Total last per hel hyllrad</option>
             <option value="per_metre">Last per meter hyllrad</option>
           </select></label> : null}
-          <label>{intent.family === "chair" ? "Önskad last på sitsen" : ["table","dining_table"].includes(intent.family) ? "Last på skivan" : intent.family === "chest_of_drawers" ? "Last per låda"
-            : linearShelfLoad ? "Last per meter hyllrad" : "Last per hel hyllrad"} ({linearShelfLoad ? "kg/m" : "kg"})
+          <label>{loadInput.label}
             <input type="number" min="0" max="500" step="0.1"
               value={inputErrors["shelf-load"]?.raw ?? (loadN == null ? "" : (loadN / 9.80665).toFixed(1))}
               onChange={e => {
@@ -438,13 +444,13 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
                 }
                 const newtons = Math.round(e.target.valueAsNumber * 9.80665);
                 if (Number.isSafeInteger(newtons)) updateInput({ ...workspace, design: {
-                  ...workspace.design, intent: { ...intent, [loadField]: newtons },
+                  ...workspace.design, intent: { ...intent, [loadInput.field]: newtons },
                 } }, "shelf-load");
               }} /></label>
           {intent.family === "shelving" ? <p>Ange jämnt fördelad nyttig last. Radens last fördelas mellan facken efter deras bredd. Hyllornas egenvikt räknas till separat.
             {preview?.workshop_handoff?.shelf_load ? ` Beräknad last per hel rad: ${(preview.workshop_handoff.shelf_load.total_row_load_n/9.80665).toFixed(1)} kg.` : ""}
             {intent.base_doors ? " Last på mellanbottnens ovansida och på underskåpens bottnar kräver egna lastfall." : ""}
-            {linearShelfLoad ? " Lasten räknas om när stommens bredd ändras." : " Angiven vikt gäller hela raden, inte varje fack."}</p> : null}
+            {loadInput.field === "shelf_load_per_metre_n" ? " Lasten räknas om när stommens bredd ändras." : " Angiven vikt gäller hela raden, inte varje fack."}</p> : null}
         </fieldset>
       </aside>
       <section className={styles.model} aria-label="Möbelns förhandsvisning">

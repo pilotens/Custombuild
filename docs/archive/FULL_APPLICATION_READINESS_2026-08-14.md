@@ -10,7 +10,7 @@ Datum: 2026-08-14<br>
 Status: besluts- och arbetsunderlag, källans nuläge uppdaterat 2026-08-17; lokal synkroniserad deployment/liveacceptans återstår
 Omfattning: frontend, domänmodell, CAD, tillverkningsunderlag, API, drift, säkerhet och release
 
-> **Policyuppdatering 2026-08-17:** [Adhesive-free joining policy](ADHESIVE_FREE_JOINING_POLICY.md)
+> **Policyuppdatering 2026-08-17:** [Adhesive-free joining policy](../ADHESIVE_FREE_JOINING_POLICY.md)
 > är styrande. Lim, tätningsmedel och andra kemiskt bundna hållmetoder är inte
 > tillåtna. Torrt självlåsande montage prioriteras; annars krävs explicit
 > demonterbar mekanisk infästning.
@@ -329,4 +329,4 @@ Följande får inte fyllas i med antaganden:
 5. Frys arbetet i ren granskad commit och bygg komplett CI-evidens.
 6. Slutför extern drift med TLS/OIDC/secrets, observability och offsite restore-verifiering.
 
-Den detaljerade, körbara segmenteringen finns i `docs/OVERNIGHT_EXECUTION_PLAN_2026-08-14.md`.
+Den detaljerade, körbara segmenteringen finns i `docs/archive/OVERNIGHT_EXECUTION_PLAN_2026-08-14.md`.
