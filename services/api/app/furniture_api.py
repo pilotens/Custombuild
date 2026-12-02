@@ -10,6 +10,7 @@ from custombuild_domain.furniture import (
     FURNITURE_ENGINE_VERSION,
     FurnitureWorkspace,
     ProfileChange,
+    ShelvingIntent,
     furniture_review_schema,
 )
 from custombuild_domain.furniture_catalog import furniture_catalog
@@ -242,11 +243,16 @@ def module_plan(
 def read_draft(project_id: str, principal: ReaderDep, session: SessionDep) -> dict[str, Any]:
     project = tenant_project(session, principal, project_id)
     workspace = _workspace(project)
+    preview_result = None
+    if workspace:
+        intent = workspace.design.intent
+        if not isinstance(intent, ShelvingIntent) or not intent.missing_linear_load:
+            preview_result = _preview(workspace)
     return {
         "project_id": project.id,
         "revision": project.draft_revision,
         "workspace": workspace.model_dump(mode="json") if workspace else None,
-        "preview": _preview(workspace) if workspace else None,
+        "preview": preview_result,
     }
 
 

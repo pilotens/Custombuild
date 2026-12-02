@@ -14,6 +14,7 @@ from .models import (
 
 # Sugatsune J95-C24/0T timber leaf, minimum finished thickness at the cup.
 MIN_DOOR_THICKNESS_UM = 18_000
+MAX_DOOR_WIDTH_UM = 800_000  # Two J95 hinges, wood-door application.
 PROFILE = "J95-inset-walnut-v1"
 HINGE = "J95-C24/0T-NI"
 PLATE = "J95-P6T-NI"
@@ -53,7 +54,7 @@ def _mount(door: PartInstance, left: PartInstance, p: BookcaseParameters) -> Doo
         or size.depth_um != 18_000
     ):
         raise ValueError("J95-provet kräver 18 mm massiv valnöt i luckan och dess gavel.")
-    if size.width_um > 800_000 or door.weight_g > 25_000:
+    if size.width_um > MAX_DOOR_WIDTH_UM or door.weight_g > 25_000:
         raise ValueError(f"Lucka {i + 1} överskrider 800 mm eller 25 kg. Lägg till ett fack.")
     if size.height_um != 660_000 or p.base_cabinet_height_um != 700_000:
         raise ValueError("Gångjärnsprofilen omfattar en 700 mm hög underskåpsrad.")

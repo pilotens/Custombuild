@@ -141,6 +141,12 @@ def shelving_trial_protocol(
             "Öppna konstruktionskontroller",
         ]
     )
+    if p.door_hinge:
+        lines.append(
+            f"Hyllradernas deklarerade nyttolast är {p.shelf_count} × {p.shelf_load_n} = "
+            f"{p.shelf_count * p.shelf_load_n} N. Last på mellanbottnens ovansida och på "
+            "underskåpens bottnar kräver egna lastfall."
+        )
     if p.door_hinge and design.unretained_carcass_joints:
         lines.append(
             f"{len(design.unretained_carcass_joints)} bärande stomfogar saknar specificerad "

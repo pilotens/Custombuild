@@ -122,6 +122,11 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
     part.along_grain_um && part.along_grain_um === carcassStock.minimum_along_grain_um);
   const exceedsExportLimit = (preview?.design.parts.length ?? 0) > 128;
   const linearShelfLoad = intent.family === "shelving" && intent.shelf_load_basis === "per_metre";
+  const loadField = intent.family === "chair" ? "seat_load_n"
+    : ["table", "dining_table"].includes(intent.family) ? "top_load_n"
+    : intent.family === "chest_of_drawers" ? "drawer_load_n"
+    : linearShelfLoad ? "shelf_load_per_metre_n" : "shelf_load_n";
+  const loadN = intent[loadField];
   const update = (next: FurnitureWorkspace) => {
     mutationEpoch.current += 1;
     setWorkspace(next); setPreview(undefined); setError(undefined); setNotice(undefined);
@@ -425,12 +430,20 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
           <label>{intent.family === "chair" ? "Önskad last på sitsen" : ["table","dining_table"].includes(intent.family) ? "Last på skivan" : intent.family === "chest_of_drawers" ? "Last per låda"
             : linearShelfLoad ? "Last per meter hyllrad" : "Last per hel hyllrad"} ({linearShelfLoad ? "kg/m" : "kg"})
             <input type="number" min="0" max="500" step="0.1"
-              value={((intent.seat_load_n ?? intent.top_load_n ?? intent.drawer_load_n ?? (linearShelfLoad ? intent.shelf_load_per_metre_n : intent.shelf_load_n) ?? 0)/9.80665).toFixed(1)}
-              onChange={e => changeDimension(intent.family==="chair" ? "seat_load_n" : ["table","dining_table"].includes(intent.family) ? "top_load_n" : intent.family === "chest_of_drawers" ? "drawer_load_n"
-                : linearShelfLoad ? "shelf_load_per_metre_n" : "shelf_load_n",
-                Math.round(Number(e.target.value)*9.80665))} /></label>
+              value={inputErrors["shelf-load"]?.raw ?? (loadN == null ? "" : (loadN / 9.80665).toFixed(1))}
+              onChange={e => {
+                if (!e.target.value.trim()) {
+                  inputError("Ange önskad last. Skriv 0 för noll nyttolast.", "shelf-load", "");
+                  return;
+                }
+                const newtons = Math.round(e.target.valueAsNumber * 9.80665);
+                if (Number.isSafeInteger(newtons)) updateInput({ ...workspace, design: {
+                  ...workspace.design, intent: { ...intent, [loadField]: newtons },
+                } }, "shelf-load");
+              }} /></label>
           {intent.family === "shelving" ? <p>Ange jämnt fördelad nyttig last. Radens last fördelas mellan facken efter deras bredd. Hyllornas egenvikt räknas till separat.
             {preview?.workshop_handoff?.shelf_load ? ` Beräknad last per hel rad: ${(preview.workshop_handoff.shelf_load.total_row_load_n/9.80665).toFixed(1)} kg.` : ""}
+            {intent.base_doors ? " Last på mellanbottnens ovansida och på underskåpens bottnar kräver egna lastfall." : ""}
             {linearShelfLoad ? " Lasten räknas om när stommens bredd ändras." : " Angiven vikt gäller hela raden, inte varje fack."}</p> : null}
         </fieldset>
       </aside>

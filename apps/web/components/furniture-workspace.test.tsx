@@ -233,6 +233,14 @@ describe("möbelstudions revisions- och profilflöde", () => {
     await waitFor(() => expect(vi.mocked(api.previewFurniture).mock.lastCall?.[0].design.intent).toMatchObject({
       width_um: 4_340_000, shelf_load_basis: "per_metre", shelf_load_per_metre_n: 300,
     }));
+    const load = screen.getByLabelText("Last per meter hyllrad (kg/m)");
+    fireEvent.change(load, { target: { value: "" } });
+    expect(load).toHaveValue(null);
+    expect(screen.getByRole("button", { name: "Spara revision" })).toBeDisabled();
+    fireEvent.change(load, { target: { value: "0" } });
+    await waitFor(() => expect(vi.mocked(api.previewFurniture).mock.lastCall?.[0].design.intent)
+      .toMatchObject({ shelf_load_per_metre_n: 0 }));
+    expect(screen.getByRole("button", { name: "Spara revision" })).toBeEnabled();
   });
 
   it("kräver att varje felaktigt indelningsfält rättas även efter en annan giltig måttändring", async () => {

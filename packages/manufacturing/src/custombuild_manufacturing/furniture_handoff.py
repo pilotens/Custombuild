@@ -8,7 +8,7 @@ from collections import defaultdict
 from typing import Any
 
 from custombuild_domain.bookcase_fit import trial_groove_fits
-from custombuild_domain.cabinet_doors import MIN_DOOR_THICKNESS_UM
+from custombuild_domain.cabinet_doors import MAX_DOOR_WIDTH_UM, MIN_DOOR_THICKNESS_UM
 from custombuild_domain.enums import PartRole
 from custombuild_domain.furniture import ShelvingIntent
 from custombuild_domain.furniture_dimensions import review_furniture_dimensions
@@ -178,21 +178,23 @@ def furniture_first_article_checks(result: FurnitureResult) -> bytes:
         side: str = "",
         origin_semantics: str = "",
         minimum_um: int | None = None,
+        maximum_um: int | None = None,
     ) -> None:
         evidence: tuple[object, ...] = ()
+        symmetric_tolerance = mm_text(tolerance) if tolerance else ""
         if bookcase:
-            lower = upper = ""
+            lower, upper = mm_text(minimum_um), mm_text(maximum_um)
             if unit == "count":
                 lower = upper = str(value)
             elif origin_semantics == "LOWER_ACCEPTANCE_LIMIT":
                 lower = mm_text(value)
             elif tolerance is not None and tolerance > 0:
-                lower = mm_text(
-                    max(value - tolerance, minimum_um)
-                    if minimum_um is not None
-                    else value - tolerance
-                )
-                upper = mm_text(value + tolerance)
+                low, high = value - tolerance, value + tolerance
+                if minimum_um is not None and low < minimum_um:
+                    low, symmetric_tolerance = minimum_um, ""
+                if maximum_um is not None and high > maximum_um:
+                    high, symmetric_tolerance = maximum_um, ""
+                lower, upper = mm_text(low), mm_text(high)
             evidence = (result.spec.revision, lower, upper, "")
         writer.writerow(
             (
@@ -205,9 +207,7 @@ def furniture_first_article_checks(result: FurnitureResult) -> bytes:
                 check,
                 str(value) if unit == "count" else mm_text(value),
                 unit,
-                mm_text(tolerance)
-                if tolerance is not None and tolerance > 0 and minimum_um is None
-                else "",
+                symmetric_tolerance,
                 "",
                 "",
                 "",
@@ -220,13 +220,20 @@ def furniture_first_article_checks(result: FurnitureResult) -> bytes:
     sources = {p.part_id: p for p in result.parts}
     for part in adapt_design_result(result).parts:
         source = sources[part.part_id]
-        row(part.part_id, "", "finished_local_U", part.width_um, source.profile_tolerance_um)
-        row(part.part_id, "", "finished_local_V", part.height_um, source.profile_tolerance_um)
         hinge_leaf = (
             isinstance(result.spec.intent, ShelvingIntent)
             and result.spec.intent.base_doors
             and source.role == PartRole.CABINET_FRONT
         )
+        row(
+            part.part_id,
+            "",
+            "finished_local_U",
+            part.width_um,
+            source.profile_tolerance_um,
+            maximum_um=MAX_DOOR_WIDTH_UM if hinge_leaf else None,
+        )
+        row(part.part_id, "", "finished_local_V", part.height_um, source.profile_tolerance_um)
         row(
             part.part_id,
             "",
@@ -272,6 +279,24 @@ def furniture_first_article_checks(result: FurnitureResult) -> bytes:
                     "pitch_um",
                 ):
                     value = getattr(feature, field)
+                    if (
+                        field == "depth_um"
+                        and bookcase
+                        and feature.through
+                        and feature.kind in {FeatureKind.DRILL, FeatureKind.DRILL_PATTERN}
+                    ):
+                        # The exit must actually open. Nominal depth and stock
+                        # thickness can both meet tolerance while leaving a membrane.
+                        row(
+                            part.part_id,
+                            feature.feature_id,
+                            "open_through_holes",
+                            feature.pattern_count,
+                            unit="count",
+                            side=view.name,
+                            origin_semantics="OPEN_AT_OPPOSITE_FACE",
+                        )
+                        continue
                     if value is not None:
                         row(
                             part.part_id,

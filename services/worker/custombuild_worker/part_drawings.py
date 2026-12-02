@@ -12,6 +12,9 @@ from dataclasses import dataclass
 from typing import Any
 from xml.etree import ElementTree
 
+from custombuild_domain.cabinet_doors import MAX_DOOR_WIDTH_UM, MIN_DOOR_THICKNESS_UM
+from custombuild_domain.enums import PartRole
+from custombuild_domain.furniture import ShelvingIntent
 from custombuild_domain.furniture_engine import FurnitureResult
 from custombuild_manufacturing import FeatureKind, ManufacturingFeature, PartSpec, Side
 from custombuild_manufacturing.adapters import adapt_design_result
@@ -267,6 +270,11 @@ def part_drawings_pdf(
     canvas.setAuthor("Custombuild deterministic document engine")
     page_number = 0
     sources = {p.part_id: p for p in design.parts} if isinstance(design, FurnitureResult) else {}
+    hinged_bookcase = (
+        isinstance(design, FurnitureResult)
+        and isinstance(design.spec.intent, ShelvingIntent)
+        and design.spec.intent.base_doors
+    )
     for original in sorted(adapted.parts, key=lambda value: value.part_id):
         if part_ids is not None and original.part_id not in part_ids:
             continue
@@ -347,6 +355,14 @@ def part_drawings_pdf(
                     713,
                     "U0/V0 vid färdigdelens nedre vänstra hörn. V uppåt. Sida B är INTE speglad.",
                 )
+                if hinged_bookcase and sources[original.part_id].role == PartRole.CABINET_FRONT:
+                    _text(
+                        canvas, MARGIN, 702,
+                        f"J95: färdig bredd högst {um_to_mm(MAX_DOOR_WIDTH_UM)} mm, "
+                        f"tjocklek vid kopp minst {um_to_mm(MIN_DOOR_THICKNESS_UM)} mm "
+                        "inklusive mätosäkerhet. Grepphålet ska vara helt öppet.",
+                        size=7.5,
+                    )
                 _geometry(canvas, part, root, metadata, notes)
                 canvas.setFillColor(MUTED)
                 _text(
