@@ -84,8 +84,8 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
       mpdecimal=4.0.1-r6 \
       ncurses-terminfo-base=6.6.20261031-r0 \
       ncurses=6.6.20261031-r0 \
-      openssl-4.0-libcrypto=4.0.3-r8 \
-      openssl-4.0-libssl=4.0.3-r8 \
+      openssl-4.0-libcrypto=4.0.4-r0 \
+      openssl-4.0-libssl=4.0.4-r0 \
       openssl-provider-legacy-allowed=4.1.0-r0 \
       py3-pip-wheel=26.2.2-r2 \
       python-3.13-base=3.13.18_git20261030-r0 \
@@ -99,7 +99,7 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
     && awk 'BEGIN { RS=""; FS="\n" } { name=""; version=""; for (i=1; i<=NF; i++) { if ($i ~ /^P:/) name=substr($i,3); if ($i ~ /^V:/) version=substr($i,3) } if (name != "") print name "=" version }' \
       /base-chroot/lib/apk/db/installed | sort > /tmp/runtime-package-closure \
     && test "$(wc -l < /tmp/runtime-package-closure)" = "28" \
-    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "f79854b1d696f4b7b52c710c0a1f538bf03083a34d0a7e00184e0f0eed5facdc"
+    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "3c74e0110b643623502f035b57230f4b8495e6f26136adf4e42ed670c430d64b"
 
 COPY --from=builder /opt/custombuild-venv /base-chroot/opt/custombuild-venv
 COPY --from=builder /app/packages /base-chroot/app/packages

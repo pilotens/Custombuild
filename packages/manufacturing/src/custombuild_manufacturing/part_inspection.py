@@ -137,9 +137,9 @@ def inspect_part(
             pilot = angle.upright_hole
         else:
             continue
-        for sku in (angle.article, angle.screw):
-            counts[sku] += 1
-            holes.setdefault(sku, []).append(pilot)
+        for angle_sku in (angle.article, angle.screw):
+            counts[angle_sku] += 1
+            holes.setdefault(angle_sku, []).append(pilot)
 
     remainder = _connected(part.part_id, graph, set()) - {part.part_id}
     groups = []

@@ -67,8 +67,8 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
       libstdc++=16.2.0-r2 \
       libuv=1.53.0-r0 \
       nodejs-24=24.22.3-r0 \
-      openssl-4.0-libcrypto=4.0.3-r8 \
-      openssl-4.0-libssl=4.0.3-r8 \
+      openssl-4.0-libcrypto=4.0.4-r0 \
+      openssl-4.0-libssl=4.0.4-r0 \
       openssl-provider-legacy-allowed=4.1.0-r0 \
       wolfi-baselayout=20230201-r31 \
       zlib=1.3.2.1_rc20260921-r2 \
@@ -76,7 +76,7 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
     && awk 'BEGIN { RS=""; FS="\n" } { name=""; version=""; for (i=1; i<=NF; i++) { if ($i ~ /^P:/) name=substr($i,3); if ($i ~ /^V:/) version=substr($i,3) } if (name != "") print name "=" version }' \
       /base-chroot/lib/apk/db/installed | sort > /tmp/runtime-package-closure \
     && test "$(wc -l < /tmp/runtime-package-closure)" = "20" \
-    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "b9b0be6b222df1db8bc127f0b152b53e8e103a96a32ba666af848ab6deeb4743" \
+    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "66a00fc86a7f7069f7de8cd64d87855327863ec8d5c6e3bdb72a6a74cd723ac1" \
     && PATH=/usr/bin:/usr/sbin:/sbin:/bin \
       chroot /base-chroot /usr/bin/node -e \
       "const fs = require('node:fs'); require('node:inspector'); if (process.version !== 'v24.22.3') process.exit(1); for (const path of ['/usr/local/bin/node', '/usr/bin/npm', '/usr/bin/pnpm', '/usr/bin/corepack']) if (fs.existsSync(path)) process.exit(1)"

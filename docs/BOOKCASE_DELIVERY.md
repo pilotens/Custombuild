@@ -16,6 +16,15 @@ eller återställningsprov. Kontrollera [körningarna på PR-revisionen](https:/
 Paketprovet körs på PR; avbildspublicering och distributionsbeskrivning
 körs först från `main`.
 
+På `b0e7047` passerade Redis, PostgreSQL, SeaweedFS och ordinarie
+Compose. Produktionsprovet stannade före WebKit på ett typfel i
+delbladet. Webb, API och worker stoppades dessutom av OpenSSL-fynd.
+Uppföljningsändringen rättar typfelet utan att ändra delbladets beteende
+och låser de två Wolfi-biblioteken till 4.0.4-r0. Båda APK-filerna matchar
+den signerade paketlistan. Paketantal och nya kontrollsummor för de tre
+fullständiga paketlistorna verifieras i bygget. Ny CI krävs för
+installerade avbilder, skanning och produktionsprovet.
+
 Nästa digitala kontroll är hela Production Candidate CI. Föregående
 [körning](https://github.com/pilotens/Custombuild/actions/runs/46966596579)
 stannade i WebKit innan sparningen av verkstadsregistreringen på `/`.
