@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from custombuild_domain import BackPanelType, build_bookcase
 from custombuild_domain.furniture import FurnitureWorkspace
 from custombuild_domain.furniture_engine import build_furniture
@@ -113,3 +115,33 @@ def test_wall_register_names_the_open_base_mismatched_posts_and_unretained_surfa
         uprights="panels", shelves="per_bay", back="upper_only", material="birch-plywood"
     )
     assert reference_discrepancies(matched, result) == []
+
+
+def test_walnut_shelf_inspection_lists_trial_brackets_and_the_selected_part_pilot_holes():
+    path = Path("examples/furniture/bookcase-walnut-base-700.json")
+    model = build_furniture(FurnitureWorkspace.model_validate_json(path.read_bytes()).design)
+    board = next(part for part in model.parts if part.semantic_key == "shelf-r0-b2")
+    sheet = inspect_part(model, board)
+
+    trial_angles = tuple(
+        angle for angle in model.trial_angles if angle.horizontal_id == board.part_id
+    )
+    assert len(trial_angles) == 2
+    assert {mate.semantic_key for mate in sheet.mates} == {"divider-1", "divider-2"}
+    assert {mate.joint.joint_id for mate in sheet.mates} == {a.joint_id for a in trial_angles}
+    pilot_ids = {a.horizontal_hole for a in trial_angles}
+    assert pilot_ids <= {hole.feature_id for view in sheet.drawings for hole in view.holes}
+
+    hardware = {entry.sku: entry for entry in sheet.hardware}
+    for sku in ("GN-970-ALM-30-30-30-B", "DIN-96-A4-5x16"):
+        assert hardware[sku].quantity == 2
+        assert set(hardware[sku].feature_ids) == pilot_ids
+
+    # An upright has its own side of the same bracket, not the shelf's pilot.
+    first_angle = trial_angles[0]
+    upright = next(part for part in model.parts if part.part_id == first_angle.upright_id)
+    upright_sheet = inspect_part(model, upright)
+    screws = next(entry for entry in upright_sheet.hardware if entry.sku == first_angle.screw)
+    assert first_angle.upright_hole in screws.feature_ids
+    assert first_angle.horizontal_hole not in screws.feature_ids
+    assert not sheet.physical_cutting_authorized

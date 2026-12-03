@@ -128,6 +128,19 @@ def inspect_part(
             counts[joint.hardware_sku] += joint.hardware_count
             holes.setdefault(joint.hardware_sku, []).extend(own.feature_ids)
 
+    # Trial angles are a separate layer of the modeled joints. Each shared
+    # angle is visible from both mates, with only the screw/pilot on this part.
+    for angle in result.trial_angles:
+        if angle.horizontal_id == part.part_id:
+            pilot = angle.horizontal_hole
+        elif angle.upright_id == part.part_id:
+            pilot = angle.upright_hole
+        else:
+            continue
+        for sku in (angle.article, angle.screw):
+            counts[sku] += 1
+            holes.setdefault(sku, []).append(pilot)
+
     remainder = _connected(part.part_id, graph, set()) - {part.part_id}
     groups = []
     while remainder:

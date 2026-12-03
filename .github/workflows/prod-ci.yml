@@ -224,6 +224,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(docker compose --file compose.yml exec -T web /usr/bin/node --version)" = "v24.22.3"
+          docker compose --file compose.yml exec -T postgres /usr/local/bin/gosu --version \
+            | grep -F '1.19 (go1.26.11 on linux/'
           docker compose --file compose.yml exec -T web /usr/bin/node -e \
             "if (process.execPath !== '/usr/bin/node' || process.getuid() !== 65532) throw new Error(process.execPath + ':' + process.getuid())"
           docker compose --file compose.yml exec -T api /opt/custombuild-venv/bin/python - <<'PY'
@@ -407,7 +409,7 @@ jobs:
           require_exact_package "$RELEASE_EVIDENCE_DIR/sbom-redis.spdx.json" zlib 1.4-r0
           require_exact_package "$RELEASE_EVIDENCE_DIR/sbom-redis.spdx.json" setpriv 2.42.3-r1
           require_exact_package "$RELEASE_EVIDENCE_DIR/sbom-postgres.spdx.json" zlib 1.4-r0
-          require_exact_package "$RELEASE_EVIDENCE_DIR/sbom-postgres.spdx.json" gosu 1.19-r6
+          require_exact_package "$RELEASE_EVIDENCE_DIR/sbom-postgres.spdx.json" stdlib go1.26.11
           require_exact_package "$RELEASE_EVIDENCE_DIR/sbom-postgres.spdx.json" libxslt 1.1.43-r4
           require_exact_package "$RELEASE_EVIDENCE_DIR/sbom-postgres.spdx.json" krb5-libs 1.22.3-r0
           while read -r package version; do

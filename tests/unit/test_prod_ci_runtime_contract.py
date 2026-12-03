@@ -173,6 +173,24 @@ def test_prod_ci_sboms_prove_native_interpreter_package_versions() -> None:
             assert f"{package}={version}" in recipe
 
 
+def test_postgres_requires_patched_gosu_in_final_filesystem_and_live_runtime() -> None:
+    from scripts.release_evidence_gate import REQUIRED_NATIVE_PACKAGES
+
+    repo = Path(__file__).resolve().parents[2]
+    recipe = (repo / "infra/postgres/Dockerfile").read_text()
+    workflow = _workflow()
+    assert "PG_VERSION=18.7 PGDATA=/var/lib/postgresql/18/docker" in recipe
+    assert "go mod verify" in recipe and "go build -mod=readonly" in recipe
+    assert "COPY --from=gosu-builder --chmod=755 /out/gosu /usr/bin/gosu" in recipe
+    assert "rm /usr/local/bin/gosu && ln -s /usr/bin/gosu /usr/local/bin/gosu" in recipe
+    assert "gosu postgres sh -ec" in recipe
+    assert "FROM scratch" in recipe and "COPY --from=prepared / /" in recipe
+    assert "exec -T postgres /usr/local/bin/gosu --version" in workflow
+    assert "1.19 (go1.26.11 on linux/" in workflow
+    assert 'sbom-postgres.spdx.json" stdlib go1.26.11' in workflow
+    assert ("stdlib", "go1.26.11") in REQUIRED_NATIVE_PACKAGES["postgres"]
+
+
 def test_prod_ci_pins_every_scan_to_the_reviewed_grype_toolchain() -> None:
     workflow = _workflow()
 

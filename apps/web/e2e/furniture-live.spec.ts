@@ -64,6 +64,22 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
       }
       await page.getByRole("button", {name:"Spara revision"}).click();
       await expect(page.getByText(`Revision ${revision} är sparad.`)).toBeVisible();
+      const shelfKey = "shelf-r0-b2";
+      await page.getByRole("combobox", { name: "Granska en del" }).selectOption({ label: shelfKey });
+      const shelfSheet = page.getByRole("region", { name: "Delritning och förband" });
+      await expect(shelfSheet.getByRole("heading", { name: shelfKey })).toBeVisible();
+      await shelfSheet.getByRole("button", { name: "Isolera delen" }).click();
+      const shelfHardware = shelfSheet.locator("details").filter({ hasText: "Beslag som hör till delen" });
+      if (await shelfHardware.getAttribute("open") === null) {
+        await shelfHardware.locator("summary").click();
+      }
+      await expect(shelfSheet.getByText("2 × GN-970-ALM-30-30-30-B", { exact: true })).toBeVisible();
+      await expect(shelfSheet.getByText("2 × DIN-96-A4-5x16", { exact: true })).toBeVisible();
+      const shelfDownloadEvent = page.waitForEvent("download");
+      await shelfSheet.getByRole("link", { name: "Hämta delblad med alla sidor och förband (JSON)" }).click();
+      const shelfPath = info.outputPath(`shelf-r0-b2-rev${revision}.json`);
+      await (await shelfDownloadEvent).saveAs(shelfPath);
+      await shelfSheet.getByRole("button", { name: "Hela möbeln" }).click();
       await page.getByRole("button", {name:"Skapa granskningspaket"}).click();
       const link = page.getByRole("link", {name:/Hämta STEP, GLB, DXF/});
       await expect(link).toBeVisible({timeout:360_000});
@@ -97,8 +113,25 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
         "  for pid in kit['part_ids']: assert sample.read(f'parts/{pid}/A.dxf')==z.read(f'parts/{pid}/A.dxf')",
         " assert all(s['revision']==str(rev) and s['design_hash']==m['design_hash'] for s in samples)",
         " assert all(s['cycles_completed']==s['tested_mass_g']=='' for s in samples)",
+        " with open(sys.argv[4], encoding='utf-8') as f: sheet=json.load(f)",
+        " assert sheet['design_hash']==m['design_hash'] and sheet['physical_cutting_authorized'] is False",
+        " part=sheet['part']['part_id']",
+        " graph=json.loads(z.read('assembly/graph.json'))",
+        " assert graph['design_hash']==m['design_hash'] and graph['revision']==rev",
+        " assert any(p['part_id']==part and p['semantic_key']=='shelf-r0-b2' for p in graph['graph']['nodes'])",
+        " mates={edge['joint_id'] for edge in graph['graph']['edges'] if part in (edge['from_part_id'],edge['to_part_id'])}",
+        " assert len(mates)==2 and mates=={mate['joint']['joint_id'] for mate in sheet['mates']}",
+        " angles=json.loads(z.read('assembly/trial-angles.json'))['angles']",
+        " own=[angle for angle in angles if angle['horizontal_id']==part]",
+        " assert len(own)==2 and {a['joint_id'] for a in own}==mates",
+        " pilots={a['horizontal_hole'] for a in own}",
+        " assert pilots <= {h['feature_id'] for view in sheet['drawings'] for h in view['holes']}",
+        " assert all(h['quantity']==2 and set(h['feature_ids'])==pilots for h in sheet['hardware'])",
+        " assert {h['sku'] for h in sheet['hardware']}=={sku for angle in own for sku in (angle['article'],angle['screw'])}",
+        " cut=list(csv.DictReader(io.StringIO(z.read('bom/cut-list.csv').decode('utf-8-sig'))))",
+        " assert len([row for row in cut if row['part_id']==part])==1",
         " print(json.dumps(r))",
-      ].join("\n"), path, String(bays), String(revision)], {encoding:"utf8"}));
+      ].join("\n"), path, String(bays), String(revision), shelfPath], {encoding:"utf8"}));
       expect(report.design_hash).not.toEqual(previousHash);
       previousHash = report.design_hash;
       expect(report).toMatchObject({revision, doors:bays, hinges:bays*2, plates:bays*2,

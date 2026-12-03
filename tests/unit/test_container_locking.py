@@ -496,8 +496,8 @@ def test_seaweedfs_runtime_is_source_verified_and_shell_free() -> None:
     workflow = Path(".github/workflows/supply-chain.yml").read_text(encoding="utf-8")
 
     assert (
-        "golang:1.26.9-alpine3.24@sha256:"
-        "3082400e369fa24d5fc60bca20edab3f6d604e0c5a690ec66b295eff4dd87ade"
+        "golang:1.26.11-alpine3.24@sha256:"
+        "ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab"
     ) in dockerfile
     assert "ENV GOTOOLCHAIN=local" in dockerfile
     assert (
@@ -529,7 +529,7 @@ def test_seaweedfs_runtime_is_source_verified_and_shell_free() -> None:
         f"{runtime_tmp}:size=64m,mode=1777" in compose_config["services"]["object-storage"]["tmpfs"]
     )
     for expected in (
-        'test "$go_version" = "1.26.9"',
+        'test "$go_version" = "1.26.11"',
         'test "$apache_thrift_version" = "0.25.0"',
         'test "$etcd_client_pkg_version" = "3.7.1"',
         'test "$x_crypto_version" = "0.58.0"',

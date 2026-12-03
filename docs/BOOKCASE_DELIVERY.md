@@ -1,5 +1,33 @@
 # Slutleveranslogg · bokhylla
 
+## 3 december 2026 · hyllplanets delblad och ny containerkandidat
+
+Kandidaten utgår från `6808e75` på [PR 28](https://github.com/pilotens/Custombuild/pull/28).
+Omfattningen är oförändrad: stående bokhylla med fasta hyllplan, öppna fack
+eller J95-luckor i underskåpen. Verkstaden väljer maskin och ansvarar för CAM.
+Hyllplanets delblad visar nu de GN 970-vinklar och pilotskruvar som sitter i
+själva hyllplanet. För sex- och sjufacksexemplen kontrollerades del-ID,
+ritning, kaplista och förband mot ZIP från samma sparade designrevision.
+
+Redis, SeaweedFS och PostgreSQL har uppdaterade kandidater. Grype hittade
+inga höga eller kritiska fynd i det uppackade PostgreSQL-filsystemet.
+Det ersätter inte skanning av den färdigbyggda avbilden, migrationsprov
+eller återställningsprov. Kontrollera [körningarna på PR-revisionen](https://github.com/pilotens/Custombuild/pull/28/checks).
+Paketprovet körs på PR; avbildspublicering och distributionsbeskrivning
+körs först från `main`.
+
+Nästa digitala kontroll är hela Production Candidate CI. Föregående
+[körning](https://github.com/pilotens/Custombuild/actions/runs/46966596579)
+stannade i WebKit innan sparningen av verkstadsregistreringen på `/`.
+Den första bakstyckesskivans nummer var tomt. Om det återkommer, jämför
+fältet direkt efter inmatning och före sista pinnen; skilj missad
+inmatning från ett värde som försvinner senare. Behåll spärren mot
+ogiltiga registreringar.
+
+Automatisk order är inte kvalificerad. Nästa fysiska steg är ett
+fixturprov av fack 3 i vald batch enligt `inspection/fackprov.zip`.
+Stäm av underskåpens öppna baksidor före offert på hela bokhyllan.
+
 ## 2 december 2026 · mätblad och lastdeklaration · v25
 
 `/furniture?family=shelving` öppnar hyllverktyget. Välj **Öppna valnötsbokhylla med sex gångjärnsluckor**. Under **Kundens yttermått och listutrymme** kan du välja **Använd lika fack i hela millimeter**. Välj det igen efter en ändrad fackindelning om du vill ha hela millimeter även i den nya revisionen.

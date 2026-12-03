@@ -3,7 +3,7 @@
 # Build the exact SeaweedFS release archive with a vulnerability-remediated Go
 # toolchain and checksum-locked module overrides. Keep the runtime shell- and
 # package-free.
-FROM golang:1.26.9-alpine3.24@sha256:3082400e369fa24d5fc60bca20edab3f6d604e0c5a690ec66b295eff4dd87ade AS builder
+FROM golang:1.26.11-alpine3.24@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
 
 ARG SEAWEEDFS_VERSION=4.45
 ARG SEAWEEDFS_SOURCE_SHA256=800a91693e2a4e974ef0e2a157b6a04eff9f4df507303b1cff31b0601081fc30
@@ -119,7 +119,7 @@ LABEL org.opencontainers.image.title="Custombuild SeaweedFS" \
       org.opencontainers.image.revision="${SEAWEEDFS_VERSION}" \
       io.custombuild.upstream-source.sha256="${SEAWEEDFS_SOURCE_SHA256}" \
       io.custombuild.security-overrides.sha256="${SEAWEEDFS_SECURITY_OVERRIDES_SHA256}" \
-      io.custombuild.go.version="1.26.9" \
+      io.custombuild.go.version="1.26.11" \
       io.custombuild.go-apache-thrift.version="0.25.0" \
       io.custombuild.go-etcd-client-pkg.version="3.7.1" \
       io.custombuild.go-x-crypto.version="0.58.0" \

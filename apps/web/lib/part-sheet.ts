@@ -65,7 +65,7 @@ export function printablePartSheet(sheet: PartInspection) {
       "Sidor (del → motdel)",
       "Bearbetnings-ID på delen",
       "Bearbetnings-ID på motdelen",
-      "Beslag",
+      "Beslag i grundfogen",
     ],
     sheet.mates.map((m) => {
       const own = m.joint.members.find((v) => v.part_id === p.part_id)!;
