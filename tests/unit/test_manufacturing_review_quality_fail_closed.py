@@ -202,7 +202,7 @@ def test_retention_status_checks_fail_closed_for_invalid_canonical_inputs(
     no_dados = SimpleNamespace(joints=(), spec=SimpleNamespace())
     monkeypatch.setattr(
         review_status,
-        "_canonical_design_for_retention_check",
+        "canonical_bookcase_design",
         lambda _design: no_dados,
     )
     assert review_status.dado_retention_evidence_missing(object()) is False
@@ -226,7 +226,7 @@ def test_retention_status_checks_fail_closed_for_invalid_canonical_inputs(
     )
     monkeypatch.setattr(
         review_status,
-        "_canonical_design_for_retention_check",
+        "canonical_bookcase_design",
         lambda _design: invalid_load_contract,
     )
     assert review_status.dado_retention_evidence_missing(object()) is True
@@ -246,7 +246,7 @@ def test_back_panel_retention_checks_all_fail_closed_topology_paths(
     design = SimpleNamespace(spec=spec)
     monkeypatch.setattr(
         review_status,
-        "_canonical_design_for_retention_check",
+        "canonical_bookcase_design",
         lambda _design: None,
     )
     assert review_status.back_panel_retention_evidence_missing(design) is True
@@ -256,7 +256,7 @@ def test_back_panel_retention_checks_all_fail_closed_topology_paths(
     )
     monkeypatch.setattr(
         review_status,
-        "_canonical_design_for_retention_check",
+        "canonical_bookcase_design",
         lambda _design: canonical_without_back,
     )
     assert review_status.back_panel_retention_evidence_missing(design) is False
@@ -269,7 +269,7 @@ def test_back_panel_retention_checks_all_fail_closed_topology_paths(
     )
     monkeypatch.setattr(
         review_status,
-        "_canonical_design_for_retention_check",
+        "canonical_bookcase_design",
         lambda _design: canonical_inset_back,
     )
     domain_models = import_module("custombuild_domain.models")

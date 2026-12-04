@@ -18,6 +18,7 @@ from app.models import (
     GenerationJobType,
     JobStatus,
     OutboxEvent,
+    Project,
     StorageTenantQuota,
     StoredObject,
     StoredObjectState,
@@ -64,6 +65,31 @@ def save(client, family="table"):
     )
     assert response.status_code == 200, response.text
     return project, response.json()
+
+
+def test_legacy_shelving_draft_with_missing_linear_load_can_be_repaired(client):
+    project, draft = save(client, "shelving")
+    path = f"/v1/furniture/projects/{project['id']}"
+    document = draft["workspace"]
+    document["design"]["intent"]["shelf_load_basis"] = "per_metre"
+    document["design"]["intent"].pop("shelf_load_per_metre_n", None)
+    with get_session_factory()() as session:
+        stored = session.get(Project, project["id"])
+        stored.draft_spec_json = document["design"]
+        session.commit()
+    current = client.get(path + "/draft", headers=HEADERS)
+    assert current.status_code == 200 and current.json()["preview"] is None
+    assert current.json()["workspace"]["design"]["intent"] == document["design"]["intent"]
+    request = {"expected_revision": draft["revision"], "workspace": document}
+    for response in (
+        client.post("/v1/furniture/preview", headers=HEADERS, json=document),
+        client.put(path + "/draft", headers=HEADERS, json=request),
+    ):
+        assert response.status_code == 422 and "nyttolast per meter" in response.json()["detail"]
+    document["design"]["intent"]["shelf_load_per_metre_n"] = 0
+    saved = client.put(path + "/draft", headers=HEADERS, json=request)
+    assert saved.status_code == 200 and saved.json()["revision"] == draft["revision"] + 1
+    assert saved.json()["preview"]["workshop_handoff"]["shelf_load"]["total_row_load_n"] == 0
 
 
 def test_families_are_available_and_preview_requires_a_valid_session(client):

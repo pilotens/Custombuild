@@ -26,6 +26,7 @@ import { FurnitureShelfSuggestionPanel } from "./furniture-shelf-suggestion";
 import { FurnitureModulePlanningPanel } from "./furniture-module-planning";
 import { FurnitureStockEditor, FurnitureStockPlan } from "./furniture-stock-planning";
 import { WorkshopDrawingsDownload } from "./workshop-drawings-download";
+import { BookcaseWorkshopOrder } from "./bookcase-workshop-order";
 
 const Viewer = dynamic(() => import("./furniture-viewer"), {
   ssr: false, loading: () => <p>Öppnar 3D-vyn…</p>,
@@ -65,6 +66,16 @@ const defaultProjectNames: Record<FurnitureFamily, string> = {
   dining_table: "Mitt matbord", chair: "Min matstol", chest_of_drawers: "Min byrå",
   table: "Mitt bord", shelving: "Mitt hyllsystem",
 };
+
+const tabletopLoad = { field: "top_load_n", label: "Last på skivan (kg)" } as const;
+const loadInputs = {
+  table: tabletopLoad,
+  dining_table: tabletopLoad,
+  chair: { field: "seat_load_n", label: "Önskad last på sitsen (kg)" },
+  chest_of_drawers: { field: "drawer_load_n", label: "Last per låda (kg)" },
+  shelving: { field: "shelf_load_n", label: "Last per hel hyllrad (kg)" },
+  shelvingPerMetre: { field: "shelf_load_per_metre_n", label: "Last per meter hyllrad (kg/m)" },
+} as const;
 
 export function FurnitureStudio({ api, principal, initialFamily = "table", initialProject }: { api: CustombuildApiClient; principal: CurrentPrincipal; initialFamily?: FurnitureFamily; initialProject?: string }) {
   const [workspace, setWorkspace] = useState(() => newFurnitureWorkspace(initialFamily));
@@ -113,8 +124,16 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
   const mayEdit = ["owner", "admin", "designer"].includes(principal.role);
   const intent = workspace.design.intent;
   const solidWood = workspace.design.material.material_id === "solid-walnut";
+  const carcassStock = preview?.workshop_handoff?.stock_requirements.find(group =>
+    group.material_id === workspace.design.material.material_id &&
+    group.measured_thickness_um === workspace.design.material.measured_thickness_um);
+  const rearOpenings = preview?.workshop_handoff?.rear_openings;
+  const longestBlanks = carcassStock?.parts.filter(part =>
+    part.along_grain_um && part.along_grain_um === carcassStock.minimum_along_grain_um);
   const exceedsExportLimit = (preview?.design.parts.length ?? 0) > 128;
-  const linearShelfLoad = intent.family === "shelving" && intent.shelf_load_basis === "per_metre";
+  const loadInput = intent.family === "shelving" && intent.shelf_load_basis === "per_metre"
+    ? loadInputs.shelvingPerMetre : loadInputs[intent.family];
+  const loadN = intent[loadInput.field];
   const update = (next: FurnitureWorkspace) => {
     mutationEpoch.current += 1;
     setWorkspace(next); setPreview(undefined); setError(undefined); setNotice(undefined);
@@ -306,7 +325,8 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
       if (epoch !== mutationEpoch.current) return;
       resetInputDrafts(); update(checked.workspace); setBaseline(""); setProjectId(undefined); setRevision(0);
       setPreview(checked); setHistory({ items: [], next_offset: null });
-      setName(file ? file.name.replace(/\.json$/i, "").slice(0, 180) : example.design.design_id === customerBookcase.design.design_id ? "Kundbokhylla i massiv valnöt" : "Hyllstomme i valnöt");
+      setName(file ? file.name.replace(/\.json$/i, "").slice(0, 180) : example.design.design_id === cabinetExample.design.design_id
+        ? "Valnötsbokhylla med sex luckor" : example.design.design_id === customerBookcase.design.design_id ? "Öppen kundbokhylla i valnöt" : "Hyllstomme i valnöt");
       setSelectedPart(undefined); setDrawersOpen(false);
       setNotice("Arbetsfilen har kontrollerats. Spara som ett nytt projekt för att skapa underlag.");
     } catch (reason) { setError(errorText(reason)); }
@@ -336,11 +356,11 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
             if (file) navigate(() => { void importWorkspace(file); }); }} /></label>
         {intent.family === "shelving" ? <button disabled={busy || !mayEdit}
           onClick={() => navigate(() => { void importWorkspace(undefined, customerBookcase as FurnitureWorkspace); })}>
-          Öppna kundbokhylla 4340 × 2540 × 280
+          Öppna kundbokhylla 4340 × 2540 × 280 · öppna hyllor
         </button> : null}
         {intent.family === "shelving" && <button disabled={busy || !mayEdit}
           onClick={() => navigate(() => { void importWorkspace(undefined, cabinetExample as FurnitureWorkspace); })}>
-          Öppna valnötsbokhylla med sex gångjärnsluckor
+          Öppna valnötsbokhylla med sex gångjärnsluckor · J95 och GN 970
         </button>}
         <button disabled={busy || !mayEdit} onClick={() => navigate(() => { void importWorkspace(); })}>
           Öppna valnötsexempel
@@ -414,16 +434,23 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
             <option value="per_row">Total last per hel hyllrad</option>
             <option value="per_metre">Last per meter hyllrad</option>
           </select></label> : null}
-          <label>{intent.family === "chair" ? "Önskad last på sitsen" : ["table","dining_table"].includes(intent.family) ? "Last på skivan" : intent.family === "chest_of_drawers" ? "Last per låda"
-            : linearShelfLoad ? "Last per meter hyllrad" : "Last per hel hyllrad"} ({linearShelfLoad ? "kg/m" : "kg"})
+          <label>{loadInput.label}
             <input type="number" min="0" max="500" step="0.1"
-              value={((intent.seat_load_n ?? intent.top_load_n ?? intent.drawer_load_n ?? (linearShelfLoad ? intent.shelf_load_per_metre_n : intent.shelf_load_n) ?? 0)/9.80665).toFixed(1)}
-              onChange={e => changeDimension(intent.family==="chair" ? "seat_load_n" : ["table","dining_table"].includes(intent.family) ? "top_load_n" : intent.family === "chest_of_drawers" ? "drawer_load_n"
-                : linearShelfLoad ? "shelf_load_per_metre_n" : "shelf_load_n",
-                Math.round(Number(e.target.value)*9.80665))} /></label>
+              value={inputErrors["shelf-load"]?.raw ?? (loadN == null ? "" : (loadN / 9.80665).toFixed(1))}
+              onChange={e => {
+                if (!e.target.value.trim()) {
+                  inputError("Ange önskad last. Skriv 0 för noll nyttolast.", "shelf-load", "");
+                  return;
+                }
+                const newtons = Math.round(e.target.valueAsNumber * 9.80665);
+                if (Number.isSafeInteger(newtons)) updateInput({ ...workspace, design: {
+                  ...workspace.design, intent: { ...intent, [loadInput.field]: newtons },
+                } }, "shelf-load");
+              }} /></label>
           {intent.family === "shelving" ? <p>Ange jämnt fördelad nyttig last. Radens last fördelas mellan facken efter deras bredd. Hyllornas egenvikt räknas till separat.
             {preview?.workshop_handoff?.shelf_load ? ` Beräknad last per hel rad: ${(preview.workshop_handoff.shelf_load.total_row_load_n/9.80665).toFixed(1)} kg.` : ""}
-            {linearShelfLoad ? " Lasten räknas om när stommens bredd ändras." : " Angiven vikt gäller hela raden, inte varje fack."}</p> : null}
+            {intent.base_doors ? " Last på mellanbottnens ovansida och på underskåpens bottnar kräver egna lastfall." : ""}
+            {loadInput.field === "shelf_load_per_metre_n" ? " Lasten räknas om när stommens bredd ändras." : " Angiven vikt gäller hela raden, inte varje fack."}</p> : null}
         </fieldset>
       </aside>
       <section className={styles.model} aria-label="Möbelns förhandsvisning">
@@ -481,9 +508,28 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
       {exceedsExportLimit ? <p role="status">Granskningspaketet stöder högst 128 delar. Dela upp designen före export.</p> : null}
       <button className={styles.primary} disabled={mode === "without" || !mayEdit || busy || dirty || !projectId || !preview || exceedsExportLimit}
         onClick={() => { void exportDrawings(); }}>Skapa granskningspaket</button>
-      {intent.family === "shelving" && intent.trial_angle ? <button
-        disabled={mode === "without" || !mayEdit || busy || dirty || !projectId || !preview || exceedsExportLimit}
-        onClick={() => { void exportDrawings(true); }}>Beställ verkstadsritningar</button> : null}
+      {intent.family === "shelving" && !!rearOpenings?.length && <div>
+        <h3>Ryggens täckning</h3>
+        {(["upper", "base"] as const).map(zone => {
+          const bays = rearOpenings.filter(opening => opening.zone === zone);
+          if (!bays.length) return null;
+          const labels = {covered: "helt täckta", partial: "delvis täckta", open: "öppna bakåt"};
+          const summary = (Object.keys(labels) as (keyof typeof labels)[]).map(state => {
+            const count = bays.filter(bay => bay.state === state).length;
+            return count ? `${count} ${labels[state]}` : null;
+          }).filter(Boolean).join(", ");
+          return <p key={zone}>{zone === "upper" ? "Hyllfacken" : "Underskåpen"} · {summary}</p>;
+        })}
+      </div>}
+      {solidWood && intent.family === "shelving" && !!longestBlanks?.length && carcassStock && <p>
+        För de längsta delarna behövs {longestBlanks.length} obrutna ämnen på {micrometresToMillimetreText(carcassStock.minimum_along_grain_um)} mm längs fibern.
+        Kontrollera tillgången i vald batch.
+      </p>}
+      {intent.family === "shelving" && (intent.trial_angle || intent.base_doors)
+        && !dirty && projectId && preview && revision > 0 && mode !== "without" ?
+        <BookcaseWorkshopOrder key={`${projectId}:${revision}:${preview.design.design_hash}`} api={api}
+          project={projectId} revision={revision} hash={preview.design.design_hash}
+          disabled={!mayEdit || busy || exceedsExportLimit} onOrder={() => { void exportDrawings(true); }} /> : null}
       {exportMessage ? <p role="status">{exportMessage}</p> : null}
       {preview?.workshop_handoff?.dimensions.standing_assembly ? <div>
         <h3>Stående montering på plats</h3>
@@ -606,7 +652,7 @@ function ProfileEditor({ api, workspace, catalog, disabled, onApply, onDirtyChan
           <input type="number" min="1" step="0.001" value={inputDrafts[`${key}.thickness`] ?? proposed.design[key].measured_thickness_um/1_000}
             onChange={e => withMillimetres(`${key}.thickness`, e.target.value, value => ({ ...proposed, design: { ...proposed.design, [key]: { ...proposed.design[key],
               measured_thickness_um: value } } }))} /></label>
-        <label>Batch-ID <span>(valfritt)</span><input maxLength={80} value={proposed.design[key].batch_id ?? ""}
+        <label>Batch-ID <span>{proposed.design.intent.family === "shelving" ? "(krävs för verkstadsritningar)" : "(valfritt)"}</span><input maxLength={80} value={proposed.design[key].batch_id ?? ""}
           onChange={e => change({ ...proposed, design: { ...proposed.design, [key]: { ...proposed.design[key],
             batch_id: e.target.value || null } } })} /></label>
       </div>)}

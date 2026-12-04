@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from custombuild_domain.furniture import FurnitureWorkspace
@@ -15,6 +16,38 @@ from custombuild_manufacturing.furniture_handoff import (
 from custombuild_manufacturing.furniture_profiles import preview_furniture
 
 from tests.unit.test_furniture_families import workspace
+
+
+@pytest.mark.parametrize(
+    ("carcass_width", "lower", "upper", "tolerance"),
+    [
+        (839_800, "799.700", "799.900", "0.100"),
+        (839_950, "799.850", "800.000", ""),
+        (840_000, "799.900", "800.000", ""),
+    ],
+)
+def test_finished_j95_leaf_and_open_grip_limits(carcass_width, lower, upper, tolerance):
+    source = Path("examples/furniture/bookcase-walnut-base-700.json")
+    design = FurnitureWorkspace.model_validate_json(source.read_bytes()).design
+    intent = design.intent.model_copy(update={"width_um": carcass_width, "divider_count": 0})
+    result = build_furniture(design.model_copy(update={"intent": intent, "installation": None}))
+    raw = furniture_first_article_checks(result)
+    rows = {
+        (r["feature_id"], r["check"]): r
+        for r in csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+        if r["part_name"] == "cabinet-front-0"
+    }
+    width = rows["", "finished_local_U"]
+    assert (width["model_min"], width["model_max"], width["model_tolerance"]) == (
+        lower, upper, tolerance,
+    )
+    grip = rows["J95-1-finger-pull", "open_through_holes"]
+    assert (grip["unit"], grip["model_min"], grip["model_max"], grip["measured"]) == (
+        "count", "1", "1", "",
+    )
+    assert ("J95-1-finger-pull", "depth") not in rows
+    cup = rows["J95-1-1-cup", "depth"]
+    assert (cup["model_min"], cup["model_max"]) == ("14.900", "15.100")
 
 
 @pytest.mark.parametrize("family", ["shelving", "table", "chest_of_drawers"])

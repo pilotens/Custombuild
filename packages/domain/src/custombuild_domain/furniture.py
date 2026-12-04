@@ -32,9 +32,12 @@ FURNITURE_ENGINE_VERSION = "furniture-families-2.1.0"
 
 
 def furniture_review_schema(family: str | None) -> str:
+    if family is None:
+        # The separate S1 and trestle jobs keep their original construction envelope.
+        return "custombuild.furniture-review.v1"
     if family == "shelving":
-        return "custombuild.shelving-workshop-review.v17"
-    return "custombuild.furniture-review.v1"
+        return "custombuild.shelving-workshop-review.v25"
+    return "custombuild.furniture-review.v2"
 
 
 class MaterialSelection(FrozenModel):
@@ -210,20 +213,35 @@ class ShelvingIntent(FrozenModel):
     def canonical_bay_proportions(self) -> ShelvingIntent:
         if self.bay_width_ratios_ppm and sum(self.bay_width_ratios_ppm) != 1_000_000:
             raise ValueError("bay width proportions must sum to exactly 100 percent")
-        if self.base_doors and (self.trial_angle or self.back_panel != BackPanelType.INSET_GROOVE
+        if self.base_doors and (self.back_panel != BackPanelType.INSET_GROOVE
                                 or self.shelf_mount != ShelfMount.FIXED or self.plinth_height_um):
-            raise ValueError("700 mm underskåp kräver fasta hyllor, infälld rygg och ingen sockel. "
-                             "GN 970 gäller endast den öppna bokhyllan.")
-        if self.resolved_shelf_load_n > 5_000:
+            raise ValueError("700 mm underskåp kräver fasta hyllor, infälld rygg och ingen sockel.")
+        # Older drafts may lack their linear load. They can still be opened
+        # for correction, but must not be evaluated or compiled as zero load.
+        if not self.missing_linear_load and self.resolved_shelf_load_n > 5_000:
             raise ValueError("lasten per hel hyllrad överskrider modellens gräns på 5000 N")
         return self
 
     @property
+    def missing_linear_load(self) -> bool:
+        return (
+            self.shelf_count > 0
+            and self.shelf_load_basis == "per_metre"
+            and self.shelf_load_per_metre_n is None
+        )
+
+    def linear_shelf_load_n(self, width_um: int) -> int:
+        """Round the declared linear load up over a whole carcass or a single module."""
+        if self.missing_linear_load:
+            raise ValueError(
+                "Ange nyttolast per meter för bokhyllan. Noll måste anges uttryckligen."
+            )
+        return (width_um * (self.shelf_load_per_metre_n or 0) + 999_999) // 1_000_000
+
+    @property
     def resolved_shelf_load_n(self) -> int:
         if self.shelf_load_basis == "per_metre":
-            # Include the full carcass width rather than subtracting dividers:
-            # this does not understate a uniformly loaded row. Round upwards.
-            return (self.width_um * (self.shelf_load_per_metre_n or 0) + 999_999) // 1_000_000
+            return self.linear_shelf_load_n(self.width_um)
         return self.shelf_load_n
 
 

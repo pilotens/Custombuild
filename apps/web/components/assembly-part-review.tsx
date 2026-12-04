@@ -286,19 +286,20 @@ export function AssemblyPartReview({
                   >
                     {m.semantic_key}
                   </button>{" "}
-                  · {m.joint.joint_type}
+                  · {m.joint.joint_type === "hinge" ? "gångjärn" : m.joint.joint_type}
                   <div>
                     {faces[own.mating_face]} ↔ {faces[other.mating_face]} ·{" "}
                     {m.joint.hardware_sku
                       ? `${m.joint.hardware_count} × ${m.joint.hardware_sku}`
-                      : "ingen separat beslagspost"}
+                      : "inget beslag i grundfogen"}
                   </div>
-                  {m.joint.retention_application_class ===
+                  {"retention_application_class" in m.joint &&
+                    m.joint.retention_application_class ===
                     "load_bearing_carcass_dado" &&
                     !m.joint.retention && (
                       <p>
-                        Spåret är modellerat. Låsningen saknar verifierat
-                        beslag.
+                        Spåret är modellerat. Provbeslag listas separat när de
+                        finns; låsningen är inte fysiskt verifierad.
                       </p>
                     )}
                   <small>

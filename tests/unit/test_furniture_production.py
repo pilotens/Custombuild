@@ -49,6 +49,18 @@ def test_per_metre_payload_cannot_be_silently_clamped_to_the_production_limit():
         )
 
 
+def test_missing_linear_load_is_distinct_from_explicit_zero_in_the_production_bridge():
+    missing = workspace("shelving", shelf_count=3, shelf_load_basis="per_metre")
+    with pytest.raises(ValueError, match="Ange nyttolast per meter"):
+        furniture_production_input(missing)
+    zero = workspace(
+        "shelving", shelf_count=3, shelf_load_basis="per_metre", shelf_load_per_metre_n=0
+    )
+    assert shelving_production_spec(zero).parameters.shelf_load_n == 0
+    empty = workspace("shelving", shelf_count=0, shelf_load_basis="per_metre")
+    assert shelving_production_spec(empty).parameters.shelf_load_n == 0
+
+
 @pytest.mark.parametrize("thickness", [17_001, 17_801, 18_000, 18_999])
 @pytest.mark.parametrize("material,back", [("mdf", "birch-plywood-6"), ("birch-plywood", "mdf-6")])
 @pytest.mark.parametrize("load", [0, 201, 4903])

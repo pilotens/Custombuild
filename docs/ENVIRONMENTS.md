@@ -53,3 +53,7 @@ Descriptor v3 keeps the archived object checksum, the accepted image config dige
 and the published registry manifest digest as distinct identities. For a pinned OCI
 index it also records the resolved `linux/amd64` child manifest; operators must not
 substitute that child digest for the reviewed deployment index digest.
+
+## Local API access
+
+With `AUTH_MODE=development`, the seed creates a bookcase project in each demo organisation. Use `Authorization: Bearer demo-nordic-owner` or `Authorization: Bearer demo-atelier-owner` for the corresponding project. `APP_ENV=production` requires an OIDC identity and production credentials.
