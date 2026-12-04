@@ -274,9 +274,7 @@ def assembly_documents(result: FurnitureResult) -> dict[str, bytes]:
             counts[angle.screw] += 2
     for mount in mounts:
         door, support = mount.door, mount.support
-        for position in (1, 2):
-            hinge_id = f"J95-{door.instance_index + 1}-{position}"
-            bores = [f for f in mount.holes if f.feature_id.startswith(hinge_id + "-")]
+        for hinge_id, bores in mount.hinge_stations():
             joint_rows.append(
                 (
                     hinge_id,

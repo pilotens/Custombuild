@@ -1,5 +1,21 @@
 # Slutleveranslogg · bokhylla
 
+## 4 december 2026 · luckans delblad och motdel
+
+På `6ca72cb` passerade [ordinarie CI](https://github.com/pilotens/Custombuild/actions/runs/47201076595),
+[säkerhetskontroller](https://github.com/pilotens/Custombuild/actions/runs/47201076570),
+[paketprov](https://github.com/pilotens/Custombuild/actions/runs/47201076581)
+och [hela produktionskontrollen](https://github.com/pilotens/Custombuild/actions/runs/47201076590),
+inklusive WebKit och återställning.
+
+Luckans och gavelns delblad ska visa samma J95-förband som
+`assembly/connections.csv`: gångjärn och fyra skruvar på luckan,
+monteringsplattor och åtta skruvar på gaveln. Delbladen använder
+samma monteringsdata som exporten. Provets vinkelkrav ändras inte.
+Se [PR 28](https://github.com/pilotens/Custombuild/pull/28) för
+verifiering av aktuell revision, krav på kodgranskning och den öppna
+frågan om 93° minus mätosäkerhet innan fixturprovet beställs.
+
 ## 3 december 2026 · hyllplanets delblad och ny containerkandidat
 
 Kandidaten utgår från `6808e75` på [PR 28](https://github.com/pilotens/Custombuild/pull/28).

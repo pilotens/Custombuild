@@ -5291,6 +5291,52 @@
         "title": "InspectFurniture",
         "type": "object"
       },
+      "InspectionHinge": {
+        "additionalProperties": false,
+        "properties": {
+          "hardware_count": {
+            "const": 1,
+            "title": "Hardware Count",
+            "type": "integer"
+          },
+          "hardware_sku": {
+            "title": "Hardware Sku",
+            "type": "string"
+          },
+          "joint_id": {
+            "title": "Joint Id",
+            "type": "string"
+          },
+          "joint_type": {
+            "const": "hinge",
+            "title": "Joint Type",
+            "type": "string"
+          },
+          "members": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/JointMember"
+              },
+              {
+                "$ref": "#/components/schemas/JointMember"
+              }
+            ],
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "joint_id",
+          "joint_type",
+          "members",
+          "hardware_sku",
+          "hardware_count"
+        ],
+        "title": "InspectionHinge",
+        "type": "object"
+      },
       "InspectionStock": {
         "additionalProperties": false,
         "properties": {
@@ -8125,7 +8171,15 @@
         "additionalProperties": false,
         "properties": {
           "joint": {
-            "$ref": "#/components/schemas/Joint"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Joint"
+              },
+              {
+                "$ref": "#/components/schemas/InspectionHinge"
+              }
+            ],
+            "title": "Joint"
           },
           "part_id": {
             "title": "Part Id",

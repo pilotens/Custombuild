@@ -145,3 +145,49 @@ def test_walnut_shelf_inspection_lists_trial_brackets_and_the_selected_part_pilo
     assert first_angle.upright_hole in screws.feature_ids
     assert first_angle.horizontal_hole not in screws.feature_ids
     assert not sheet.physical_cutting_authorized
+
+
+def test_walnut_hinge_inspection_matches_both_sides_of_the_assembly_connections():
+    import csv
+    import io
+
+    from custombuild_worker.furniture_assembly import assembly_documents
+
+    path = Path("examples/furniture/bookcase-walnut-base-700.json")
+    model = build_furniture(FurnitureWorkspace.model_validate_json(path.read_bytes()).design)
+    original_joints = model.joints
+    trace = list(
+        csv.DictReader(
+            io.StringIO(assembly_documents(model)["assembly/connections.csv"].decode("utf-8-sig"))
+        )
+    )
+    connections = [row for row in trace if row["joint_id"] in {"J95-3-1", "J95-3-2"}]
+    assert len(connections) == 2
+
+    for side, part_key, peer, fitting, fitting_features, screw_qty in (
+        ("1", "cabinet-front-2", "base-side-2", "hardware", 2, 4),
+        ("2", "base-side-2", "cabinet-front-2", "plate", 8, 8),
+    ):
+        part = next(p for p in model.parts if p.semantic_key == part_key)
+        sheet = inspect_part(model, part)
+        mates = {m.joint.joint_id: m for m in sheet.mates if m.semantic_key == peer}
+        assert set(mates) == {"J95-3-1", "J95-3-2"}
+        own_bores = set()
+        for row in connections:
+            mate = mates[row["joint_id"]]
+            assert mate.joint.joint_type == "hinge"
+            assert mate.part_id == next(p.part_id for p in model.parts if p.semantic_key == peer)
+            for i, member in enumerate(mate.joint.members, 1):
+                assert set(member.feature_ids) == set(row[f"feature_ids_{i}"].split())
+                assert member.mating_face == row[f"mating_face_{i}"]
+            own_bores.update(row[f"feature_ids_{side}"].split())
+        hardware = {entry.sku: entry for entry in sheet.hardware}
+        article = hardware[connections[0][fitting]]
+        screws = hardware[connections[0]["screw"]]
+        assert article.quantity == 2 and len(set(article.feature_ids)) == fitting_features
+        assert screws.quantity == len(set(screws.feature_ids)) == screw_qty
+        assert set(article.feature_ids) | set(screws.feature_ids) == own_bores
+        assert own_bores <= {hole.feature_id for view in sheet.drawings for hole in view.holes}
+        assert not sheet.physical_cutting_authorized
+
+    assert model.joints == original_joints

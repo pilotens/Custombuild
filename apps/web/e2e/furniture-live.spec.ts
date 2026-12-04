@@ -80,6 +80,28 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
       const shelfPath = info.outputPath(`shelf-r0-b2-rev${revision}.json`);
       await (await shelfDownloadEvent).saveAs(shelfPath);
       await shelfSheet.getByRole("button", { name: "Hela möbeln" }).click();
+      const doorKey = "cabinet-front-2";
+      const supportKey = "base-side-2";
+      await page.getByRole("combobox", { name: "Granska en del" }).selectOption({ label: doorKey });
+      const saveHingePart = async (partKey: string, fitting: string, screws: number) => {
+        await expect(shelfSheet.getByRole("heading", { name: partKey, exact: true })).toBeVisible();
+        const hardware = shelfSheet.locator("details").filter({ hasText: "Beslag som hör till delen" });
+        if (await hardware.getAttribute("open") === null) await hardware.locator("summary").click();
+        await expect(hardware.getByText(fitting, { exact: true })).toBeVisible();
+        await expect(hardware.getByText(`${screws} × SPAX YELLOX 5x16 countersunk full thread`, { exact: true })).toBeVisible();
+        const download = page.waitForEvent("download");
+        await shelfSheet.getByRole("link", { name: "Hämta delblad med alla sidor och förband (JSON)" }).click();
+        const path = info.outputPath(`${partKey}-rev${revision}.json`);
+        await (await download).saveAs(path);
+        return path;
+      };
+      const doorPath = await saveHingePart(doorKey, "2 × J95-C24/0T-NI", 4);
+      const connections = shelfSheet.locator("details").filter({ hasText: "Förband och motdelar" });
+      await expect(connections.getByRole("button", { name: supportKey, exact: true })).toHaveCount(2);
+      await connections.getByRole("button", { name: supportKey, exact: true }).first().click();
+      const supportPath = await saveHingePart(supportKey, "2 × J95-P6T-NI", 8);
+      await connections.getByRole("button", { name: doorKey, exact: true }).first().click();
+      await expect(shelfSheet.getByRole("heading", { name: doorKey, exact: true })).toBeVisible();
       await page.getByRole("button", {name:"Skapa granskningspaket"}).click();
       const link = page.getByRole("link", {name:/Hämta STEP, GLB, DXF/});
       await expect(link).toBeVisible({timeout:360_000});
@@ -130,8 +152,27 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
         " assert {h['sku'] for h in sheet['hardware']}=={sku for angle in own for sku in (angle['article'],angle['screw'])}",
         " cut=list(csv.DictReader(io.StringIO(z.read('bom/cut-list.csv').decode('utf-8-sig'))))",
         " assert len([row for row in cut if row['part_id']==part])==1",
+        " joints=list(csv.DictReader(io.StringIO(z.read('assembly/connections.csv').decode('utf-8-sig'))))",
+        " hinged=[j for j in joints if j['joint_id'] in {'J95-3-1','J95-3-2'}]",
+        " assert len(hinged)==2 and all(j['quantity']==j['plate_quantity']=='1' and j['screw_quantity']=='6' for j in hinged)",
+        " for arg,key,side,fitting,screws in [(5,'cabinet-front-2','1','hardware',4),(6,'base-side-2','2','plate',8)]:",
+        "  with open(sys.argv[arg],encoding='utf-8') as f: selected=json.load(f)",
+        "  pid=selected['part']['part_id']",
+        "  assert selected['design_hash']==m['design_hash'] and selected['part']['semantic_key']==key and selected['physical_cutting_authorized'] is False",
+        "  assert len([c for c in cut if c['part_id']==pid])==1",
+        "  hinges={m['joint']['joint_id']:m['joint']['members'] for m in selected['mates'] if m['joint']['joint_type']=='hinge'}",
+        "  assert set(hinges)=={j['joint_id'] for j in hinged}",
+        "  ids=set()",
+        "  for row in hinged:",
+        "   own=next(p for p in hinges[row['joint_id']] if p['part_id']==pid)",
+        "   assert own['mating_face']==row['mating_face_'+side] and set(own['feature_ids'])==set(row['feature_ids_'+side].split())",
+        "   ids.update(own['feature_ids'])",
+        "  articles={h['sku']:h for h in selected['hardware']}",
+        "  assert articles[hinged[0][fitting]]['quantity']==2 and articles[hinged[0]['screw']]['quantity']==screws",
+        "  assert ids==set(articles[hinged[0][fitting]]['feature_ids'])|set(articles[hinged[0]['screw']]['feature_ids'])",
+        "  assert ids<={h['feature_id'] for view in selected['drawings'] for h in view['holes']}",
         " print(json.dumps(r))",
-      ].join("\n"), path, String(bays), String(revision), shelfPath], {encoding:"utf8"}));
+      ].join("\n"), path, String(bays), String(revision), shelfPath, doorPath, supportPath], {encoding:"utf8"}));
       expect(report.design_hash).not.toEqual(previousHash);
       previousHash = report.design_hash;
       expect(report).toMatchObject({revision, doors:bays, hinges:bays*2, plates:bays*2,

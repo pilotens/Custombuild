@@ -28,6 +28,13 @@ class DoorMount:
     support: PartInstance
     holes: tuple[ManufacturingFeature, ...]
 
+    def hinge_stations(self) -> tuple[tuple[str, tuple[ManufacturingFeature, ...]], ...]:
+        # Cup and plate bores at each hinge, excluding the finger pull.
+        return tuple(
+            (key, tuple(hole for hole in self.holes if hole.feature_id.startswith(key + "-")))
+            for key in (f"J95-{self.door.instance_index + 1}-{position}" for position in (1, 2))
+        )
+
 
 def door_mounts(parts: tuple[PartInstance, ...], p: BookcaseParameters) -> list[DoorMount]:
     doors = sorted(

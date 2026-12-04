@@ -3,11 +3,12 @@
 from collections import Counter
 from typing import Literal
 
-from custombuild_domain.enums import PartRole
+from custombuild_domain.cabinet_doors import HINGE, PLATE, SCREW, door_mounts
+from custombuild_domain.enums import FaceName, PartRole
 from custombuild_domain.furniture_catalog import RUNNER_FIXING_SKU, HardwareProfile
 from custombuild_domain.furniture_engine import FurnitureResult
 from custombuild_domain.identity import content_hash
-from custombuild_domain.models import DesignResult, FrozenModel, Joint, PartInstance
+from custombuild_domain.models import DesignResult, FrozenModel, Joint, JointMember, PartInstance
 from custombuild_domain.rear_coverage import (
     RearOpening,
     ReferenceConstruction,
@@ -23,10 +24,19 @@ from .furniture_faces import drawing_faces
 from .model import FeatureKind
 
 
+class InspectionHinge(FrozenModel):
+    # A mapped hinge is not a structural joint or an assembly motion contract.
+    joint_id: str
+    joint_type: Literal["hinge"]
+    members: tuple[JointMember, JointMember]
+    hardware_sku: str
+    hardware_count: Literal[1]
+
+
 class PartMate(FrozenModel):
     part_id: str
     semantic_key: str
-    joint: Joint
+    joint: Joint | InspectionHinge
 
 
 class DrillPosition(FrozenModel):
@@ -141,6 +151,53 @@ def inspect_part(
             counts[angle_sku] += 1
             holes.setdefault(angle_sku, []).append(pilot)
 
+    native = result if isinstance(result, DesignResult) else result.shelving_result
+    if native is not None and native.spec.parameters.door_hinge:
+        for mount in door_mounts(result.parts, native.spec.parameters):
+            door, support = mount.door, mount.support
+            graph[door.part_id].add(support.part_id)
+            graph[support.part_id].add(door.part_id)
+            if part.part_id not in (door.part_id, support.part_id):
+                continue
+            on_door = part.part_id == door.part_id
+            peer = support if on_door else door
+            article = HINGE if on_door else PLATE
+            for hinge_id, bores in mount.hinge_stations():
+                door_ids = tuple(f.feature_id for f in bores if f.part_id == door.part_id)
+                plate_ids = tuple(f.feature_id for f in bores if f.part_id == support.part_id)
+                mates.append(
+                    PartMate(
+                        part_id=peer.part_id,
+                        semantic_key=peer.semantic_key,
+                        joint=InspectionHinge(
+                            joint_id=hinge_id,
+                            joint_type="hinge",
+                            members=(
+                                JointMember(
+                                    part_id=door.part_id,
+                                    mating_face=FaceName.BACK,
+                                    feature_ids=door_ids,
+                                ),
+                                JointMember(
+                                    part_id=support.part_id,
+                                    mating_face=FaceName.RIGHT,
+                                    feature_ids=plate_ids,
+                                ),
+                            ),
+                            hardware_sku=article,
+                            hardware_count=1,
+                        ),
+                    )
+                )
+                own_ids = door_ids if on_door else plate_ids
+                screw_ids = tuple(key for key in own_ids if not key.endswith("-cup"))
+                counts[article] += 1
+                holes.setdefault(article, []).extend(
+                    key for key in own_ids if not on_door or key.endswith("-cup")
+                )
+                counts[SCREW] += len(screw_ids)
+                holes.setdefault(SCREW, []).extend(screw_ids)
+
     remainder = _connected(part.part_id, graph, set()) - {part.part_id}
     groups = []
     while remainder:
@@ -151,7 +208,6 @@ def inspect_part(
     feet = tuple(p.part_id for p in legs if p.part_id != part.part_id) if legs else None
     moving: tuple[str, ...] = ()
     attached_runner = None
-    native = result if isinstance(result, DesignResult) else result.shelving_result
     if isinstance(result, FurnitureResult):
         moving = tuple(g.group_id for g in result.moving_groups if part.part_id in g.part_ids)
         runner = result.hardware_profile

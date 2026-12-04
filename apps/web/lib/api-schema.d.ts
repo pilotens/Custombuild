@@ -3001,6 +3001,28 @@ export interface components {
             part_id: string;
             workspace: components["schemas"]["FurnitureWorkspace"];
         };
+        /** InspectionHinge */
+        InspectionHinge: {
+            /**
+             * Hardware Count
+             * @constant
+             */
+            hardware_count: 1;
+            /** Hardware Sku */
+            hardware_sku: string;
+            /** Joint Id */
+            joint_id: string;
+            /**
+             * Joint Type
+             * @constant
+             */
+            joint_type: "hinge";
+            /** Members */
+            members: [
+                components["schemas"]["JointMember"],
+                components["schemas"]["JointMember"]
+            ];
+        };
         /** InspectionStock */
         InspectionStock: {
             /** Dimensions Fit */
@@ -4008,7 +4030,8 @@ export interface components {
         };
         /** PartMate */
         PartMate: {
-            joint: components["schemas"]["Joint"];
+            /** Joint */
+            joint: components["schemas"]["Joint"] | components["schemas"]["InspectionHinge"];
             /** Part Id */
             part_id: string;
             /** Semantic Key */
