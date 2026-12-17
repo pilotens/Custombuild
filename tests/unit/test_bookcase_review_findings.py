@@ -61,6 +61,8 @@ def test_leaf_swelling_limits_the_moisture_rise(width, dividers, leaf, per_point
         for r in evaluate_furniture(result)["evaluations"]
         if r["rule_id"] == "CB-DOOR-MOVEMENT-001"
     )
+    # The preview API only accepts scalar rule values.
+    assert all(isinstance(v, int | float | str) for v in rule["values"].values())
     assert rule["status"] == "BLOCK" and rule["values"]["maximum_rise_points"] == rise / 10
 
 

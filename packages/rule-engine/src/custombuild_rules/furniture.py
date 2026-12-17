@@ -109,7 +109,8 @@ def evaluate_furniture(result: FurnitureResult) -> dict[str, Any]:
                 leaf=widest.leaf,
                 leaf_width_mm=widest.width_um / 1000,
                 free_reveal_mm=widest.free_reveal_um / 1000,
-                movement_per_point_mm=[radial / 1000, tangential / 1000],
+                radial_movement_per_point_mm=radial / 1000,
+                tangential_movement_per_point_mm=tangential / 1000,
                 maximum_rise_points=rise / 10,
             )
         )

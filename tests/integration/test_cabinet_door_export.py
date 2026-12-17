@@ -152,7 +152,7 @@ def test_saved_cabinet_revision_download_and_direct_production_gate(monkeypatch,
             assert len(kit_rows("vinkelprov.csv")) == 4
             assert len(kit_rows("luckprov.csv")) == 1
             survey = kit_rows("provmatning.csv")
-            assert len(survey) == 16 and not any(r["uppmatt"] or r["resultat"] for r in survey)
+            assert len(survey) == 17 and not any(r["uppmatt"] or r["resultat"] for r in survey)
             assert sum(r["nedre_grans"] == "18" and r["ovre_grans"] == "18.1" for r in survey) == 2
             assert len(json.loads(kit.read("sparpassning.json"))["joints"]) == 4
             assert len(PdfReader(io.BytesIO(kit.read("Provprotokoll.pdf"))).pages) == 1
