@@ -17,6 +17,7 @@ from custombuild_domain.bookcase_site import StandingSiteReview
 from custombuild_domain.furniture import FurnitureWorkspace, furniture_review_schema
 from custombuild_domain.furniture_engine import build_furniture
 from custombuild_manufacturing.adapters import adapt_design_result
+from custombuild_manufacturing.bookcase_cut_list import bookcase_cut_list
 from custombuild_manufacturing.bookcase_qualification import BookcaseProfile, bookcase_scope
 from custombuild_manufacturing.bookcase_test_results import (
     BookcaseTestResults,
@@ -32,13 +33,16 @@ from custombuild_manufacturing.quality import (
     manufacturing_intent_json_schema,
 )
 
-from .documents import assembly_manual_pdf
+from .documents import assembly_manual_pdf, label_grain, labels_pdf
 from .furniture_assembly import assembly_documents
 from .part_drawings import part_drawings_pdf
 from .shelving_trial import shelving_trial_protocol
 
 MAX_FURNITURE_REVIEW_PARTS = 128
 MAX_FURNITURE_REVIEW_BYTES = 16 * 1024 * 1024
+
+
+LABELS_PATH = "labels/part-labels.pdf"
 
 
 def _json(value: Any) -> bytes:
@@ -90,6 +94,12 @@ def build_furniture_review(
     shelving = result.shelving_result
     cabinet = shelving is not None and bool(shelving.spec.parameters.door_hinge)
     if shelving is not None:
+        files["bom/cut-list.csv"] = bookcase_cut_list(
+            result,
+            adapted.parts,
+            workshop_profile.physical_results if workshop_profile else None,
+        )
+        files[LABELS_PATH] = labels_pdf(result, grain_axes=label_grain(adapted.parts))
         space = (
             verify_assembly_space(shelving, cad.step) if shelving.trial_angles or cabinet else None
         )
@@ -208,6 +218,10 @@ def build_furniture_review(
             "\nBOKHYLLA – börja med documents/assembly.pdf för numrerade steg och del-ID.\n"
             "manufacturing/manufacturing-intent.json anger bearbetningar med sida, datum, "
             "speldimension och tolerans. Maskinval krävs inte för detta underlag.\n"
+            "Råmått i bom/cut-list.csv är lika med färdigmått tills verkstaden har angett "
+            "kapmån. Köp inte ämnen efter färdigmåttet.\n"
+            "Skriv ut labels/part-labels.pdf och märk varje del. Samma del-ID kan ha andra "
+            "mått i en annan revision, så jämför alltid revision och designhash.\n"
         ).encode()
     if cabinet:
         from .cabinet_delivery import (
@@ -277,7 +291,9 @@ def build_furniture_review(
             f"Verkstadsritningar · revision {workspace.design.revision} · {result.design_hash}\n"
             f"Provprofil {workshop_profile.profile_id}. Läs documents/installation.pdf och "
             "documents/assembly.pdf. STEP och delarnas A/B-DXF använder mm. "
-            "Verkstaden väljer maskin och bereder CAM. Hämta kaplista och beslag i bom/.\n"
+            "Verkstaden väljer maskin och bereder CAM. Hämta kaplista och beslag i bom/. "
+            "minimum_blank_* i kaplistan är färdigmått plus verkstadens kapmån. "
+            "Märk varje del med labels/part-labels.pdf.\n"
             "I inspection/first-article-checks.csv anges mätvärde och measurement_uncertainty "
             "i radens enhet. Hela mätintervallet ska rymmas inom angivna model_min och "
             "model_max. LOWER_ACCEPTANCE_LIMIT har endast en nedre gräns.\n"

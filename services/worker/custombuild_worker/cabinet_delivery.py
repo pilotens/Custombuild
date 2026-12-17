@@ -7,10 +7,12 @@ from typing import Any
 
 from custombuild_cad.bookcase_readback import verify_bookcase_steps, verify_cabinet_step
 from custombuild_domain.cabinet_doors import CATALOGUE, HINGE, PLATE, SCREW, door_mounts
+from custombuild_domain.door_movement import MOVEMENT_SOURCE, leaf_clearances, swelling_um
 from custombuild_domain.furniture import ShelvingIntent
 from custombuild_domain.furniture_engine import FurnitureResult
 from custombuild_domain.models import PartInstance
 from custombuild_manufacturing.bookcase_test_results import DoorCycleTest
+from custombuild_manufacturing.model import um_to_mm
 from pypdf import PdfReader
 
 from .bookcase_drawings import verify_panel_dxf
@@ -315,6 +317,23 @@ def cabinet_trial_rows(result: FurnitureResult) -> bytes:
     return stream.getvalue().encode("utf-8-sig")
 
 
+def _movement_note(result: FurnitureResult) -> str:
+    assert result.shelving_result is not None
+    leaf = max(
+        leaf_clearances(result.parts, result.shelving_result.spec.parameters),
+        key=lambda row: row.width_um,
+    )
+    per_point = um_to_mm(swelling_um(leaf.width_um, 10)).replace(".", ",")
+    rise = leaf.maximum_rise_permille
+    return (
+        f"Fuktrörelse: bredaste luckan sväller upp till {per_point} mm per procentenhet "
+        f"fuktkvot. Springan räcker till högst {rise // 10},{rise % 10} procentenheters "
+        "ökning efter inpassning. Anteckna fuktkvoten vid inpassning och platsens högsta "
+        f"fuktkvot. Överstiger skillnaden gränsen ska luckan ändras före provet. "
+        f"Källa: {MOVEMENT_SOURCE}."
+    )
+
+
 def cabinet_trial_sheet(result: FurnitureResult) -> bytes:
     return (
         f"TYPPROV J95 · revision {result.spec.revision} · {result.design_hash}\n"
@@ -326,9 +345,14 @@ def cabinet_trial_sheet(result: FurnitureResult) -> bytes:
         "Fastställ brukskategori, erforderliga cykler och skruvkapacitet före provet. "
         "Registrera uppnådd öppningsvinkel och osäkerhet i tusendels grad, minsta frigång "
         "och osäkerhet i µm, genomförda cykler och kvarvarande skruvkapacitet i N. "
-        "Krav per fack: provmassa minst modellmassan, vinkel minus osäkerhet minst 93°, "
+        "Krav per fack: provmassa minst modellmassan, vinkel minus osäkerhet minst "
+        "provspecifikationens vinkelkrav, "
         "frigång minus osäkerhet större än noll, samt cykler och skruvkapacitet minst "
         "provspecifikationens krav. Tomma mätfält ska fyllas från verkligt prov.\n"
+        "Vinkelkravet är 93° tills provspecifikationen anger ett eget krav med källa. "
+        "93° är gångjärnets katalogvinkel utan angiven tolerans. Fastställ därför vinkeln "
+        "som användningen kräver före provet. Vinkelns mätosäkerhet måste vara större än noll.\n"
+        f"{_movement_note(result)}\n"
         f"Beslag per lucka: 2 × {HINGE}, 2 × {PLATE}, 12 × {SCREW}.\n"
         "1. Mät hålcentrum på båda bearbetningssidorna från respektive U/V-datum. "
         "Jämför med PDF och DXF. Hålens projekterade läges- och måttolerans är ±0,10 mm. "
@@ -342,8 +366,8 @@ def cabinet_trial_sheet(result: FurnitureResult) -> bytes:
         "2. Skruva och snäpp fast som i manualsidan för luckans del-ID. "
         "Kontrollera plant anliggande metall och att båda plattorna låser. "
         "Justera till nominellt 2 mm spel runt luckan. Mät minsta fria avstånd "
-        "mot båda gavlarna, angränsande lucka och vägg under hela öppningen till 93° "
-        "och tillbaka. Prova även med grannluckan öppen. "
+        "mot båda gavlarna, angränsande lucka och vägg under hela öppningen till "
+        "vinkelkravet och tillbaka. Prova även med grannluckan öppen. "
         "Godkänt geometriprov kräver positiv frigång efter avdrag för mätosäkerhet, "
         "nådd ändvinkel, stängd front i liv och ingen genomträngning eller spricka.\n"
         "3. Dokumentera nedhängning, skruvlossning och sprickor före och efter belastning. "

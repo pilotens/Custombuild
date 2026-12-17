@@ -1,5 +1,6 @@
 """Normal customer job and direct download boundaries; certificates here exist only in tmp_path."""
 
+import csv
 import hashlib
 import io
 import json
@@ -101,6 +102,7 @@ def _install_test_profile(tmp_path, monkeypatch, workspace):
             ),
             maximum_thickness_um=stock.measured_thickness_um + 80,
             uncertainty_um=20,
+            trim_allowance_um=5_000,
         )
 
     profile = dict(
@@ -109,7 +111,7 @@ def _install_test_profile(tmp_path, monkeypatch, workspace):
         scope_sha256=qualifications.bookcase_scope(workspace),
         evidence=docs,
         physical_results=dict(
-            schema_version="custombuild.bookcase-physical-results.v2",
+            schema_version="custombuild.bookcase-physical-results.v3",
             carcass_lot=measured_lot(workspace.design.material),
             back_lot=measured_lot(workspace.design.back_material),
             issuer="Test fixture only",
@@ -137,18 +139,21 @@ def _install_test_profile(tmp_path, monkeypatch, workspace):
             moisture_uncertainty_permille=2,
             minimum_remaining_movement_um=80,
             clearance_uncertainty_um=10,
+            **({"leaf_fitted_permille": 105} if is_cabinet else {}),
         )
     if is_cabinet:
         profile["physical_results"]["door_service"] = dict(
             duty_specification="SYNTHETIC-ONLY",
             required_cycles=12500,
             required_screw_capacity_n=140,
+            required_opening_mdeg=90_000,
+            opening_requirement_source="Synthetic use case, not an engineering decision",
             tested_openings=[
                 dict(
                     leaf=p.semantic_key,
                     tested_mass_g=p.weight_g,
                     achieved_opening_mdeg=93000,
-                    angle_uncertainty_mdeg=0,
+                    angle_uncertainty_mdeg=100,
                     minimum_clearance_um=1000,
                     clearance_uncertainty_um=50,
                     cycles_completed=12500,
@@ -738,6 +743,18 @@ def test_scope_is_shared_between_customer_ids_but_changes_with_material_or_desig
     assert qualifications.bookcase_scope(changed) != reference
 
 
+def test_package_version_does_not_void_a_physical_test_but_its_contract_does(monkeypatch):
+    import custombuild_domain.furniture as furniture
+
+    w = measured_order()
+    reference = qualifications.bookcase_scope(w)
+    monkeypatch.setattr(furniture, "furniture_review_schema", lambda family: "next-package")
+    monkeypatch.setattr(exporter, "furniture_review_schema", lambda family: "next-package")
+    assert qualifications.bookcase_scope(w) == reference
+    monkeypatch.setattr(qualifications, "PHYSICAL_CONTRACT", "changed-geometry")
+    assert qualifications.bookcase_scope(w) != reference
+
+
 @pytest.mark.parametrize(
     ("role", "field", "value", "reason"),
     [
@@ -760,6 +777,8 @@ def test_scope_is_shared_between_customer_ids_but_changes_with_material_or_desig
             "råformat",
         ),
         ("carcass_lot", "uncertainty_um", 21, "mätosäkerhet"),
+        ("carcass_lot", "trim_allowance_um", 0, "mätresultat"),
+        ("carcass_lot", "trim_allowance_um", None, "mätresultat"),
         ("back_lot", "minimum_thickness_um", 6200, "omvänt"),
         ("back_lot", "batch_id", None, "mätresultat"),
     ],
@@ -813,6 +832,13 @@ def test_combined_cabinet_needs_door_trials_for_every_opening_and_rechecks_downl
         assert response.status_code == 200 and len(storage.put_calls) == 1
         with ZipFile(io.BytesIO(response.content)) as z:
             assert "inspection/gangjarnsprov.txt" not in z.namelist()
+            cut = list(csv.DictReader(io.StringIO(z.read("bom/cut-list.csv").decode())))
+            assert cut and all(
+                float(row["minimum_blank_width_mm"]) == float(row["finished_width_mm"]) + 10
+                and float(row["minimum_blank_height_mm"]) == float(row["finished_height_mm"]) + 10
+                and row["blank_status"] == "MINSTA_AMNE_INKL_KAPMAN"
+                for row in cut
+            )
             assert "inspection/luckprov-per-fack.csv" not in z.namelist()
             proof = json.loads(z.read("inspection/door-hardware.json"))
             assert not proof["carcass_joints_without_retention"]
@@ -827,7 +853,7 @@ def test_combined_cabinet_needs_door_trials_for_every_opening_and_rechecks_downl
             )
         for key, value in [
             ("leaf", results[0]["leaf"]),
-            ("angle_uncertainty_mdeg", 1),
+            ("angle_uncertainty_mdeg", 3001),
             ("clearance_uncertainty_um", 1000),
             ("tested_mass_g", 1),
             ("retained_screw_capacity_n", 139),
@@ -848,6 +874,15 @@ def test_combined_cabinet_needs_door_trials_for_every_opening_and_rechecks_downl
             (tmp_path / "profiles.json").write_text(json.dumps(bad))
             with pytest.raises(ValueError, match="Fuktprovet"):
                 qualifications.qualified_bookcase(w, TENANT)
+        # Fitted at the driest use condition, the leaf would close its reveal.
+        for fitted in (None, 80):
+            swollen = json.loads(valid)
+            movement = swollen[0]["physical_results"]["wood_movement"]
+            movement["leaf_fitted_permille"] = fitted
+            (tmp_path / "profiles.json").write_text(json.dumps(swollen))
+            with pytest.raises(ValueError, match="luckan kan svälla"):
+                qualifications.qualified_bookcase(w, TENANT)
+            assert client.get(download, headers=HEADERS).status_code == 409
         repaired = json.loads(valid)
         repaired[0]["evidence"] = [
             e for e in repaired[0]["evidence"] if e["category"] != "door_service"

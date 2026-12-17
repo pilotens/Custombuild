@@ -121,6 +121,18 @@ def indexed_csv_rows(files: dict[str, bytes], path: str, key: str) -> dict[str, 
     return indexed
 
 
+def verify_part_labels(result: FurnitureResult, payload: bytes, revision_note: str) -> None:
+    """Every part has exactly one printed label for this revision and design."""
+    text = "\n".join(
+        page.extract_text() for page in PdfReader(io.BytesIO(payload), strict=True).pages
+    )
+    if any(text.count(part.part_id) != 1 for part in result.parts) or (
+        text.count(revision_note),
+        text.count(f"design {result.design_hash[:12]}"),
+    ) != (len(result.parts), len(result.parts)):
+        raise ValueError("Deletiketterna saknar en del eller tillhör en annan revision.")
+
+
 def verify_panel_documents(result: FurnitureResult, files: dict[str, bytes]) -> None:
     bom = indexed_csv_rows(files, "bom/parts.csv", "part_id")
     cut = indexed_csv_rows(files, "bom/cut-list.csv", "part_id")
@@ -135,6 +147,7 @@ def verify_panel_documents(result: FurnitureResult, files: dict[str, bytes]) -> 
         result.spec.design_id,
     ):
         raise ValueError("Bearbetningsunderlaget tillhör inte orderrevisionen.")
+    verify_part_labels(result, files["labels/part-labels.pdf"], f"Revision {result.spec.revision} ")
     operations = {row["part_id"]: row for row in ordered_parts}
     if len(ordered_parts) != len(operations) or any(
         rows.keys() != parts.keys() for rows in (bom, cut, assembly, operations)
@@ -205,6 +218,13 @@ def verify_panel_documents(result: FurnitureResult, files: dict[str, bytes]) -> 
             )
             != (stock.material_id, stock.version, stock.batch_id or "", expected_grain.value)
             or bom[pid]["grain_direction"] != local_grain
+            or (
+                cut[pid]["grain_direction"],
+                cut[pid]["part_name"],
+                cut[pid]["revision"],
+                cut[pid]["design_hash"],
+            )
+            != (local_grain, p.semantic_key, str(result.spec.revision), result.design_hash)
             or op["material"] != {"id": stock.material_id, "version": stock.version}
             or op["grain_direction"] != local_grain
             or op["quantity"] != 1

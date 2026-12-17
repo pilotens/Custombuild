@@ -102,6 +102,11 @@ def shelving_trial_protocol(
             "Bestäm rörelsemån vid rygg, hyllspår och infästningar över detta intervall. "
             "Utan intervallet kan ingen rörelsereserv godkännas."
         )
+        if p.door_hinge:
+            lines.append(
+                "Luckorna har stående fiber och rör sig i hela sin bredd. Beräkningen och "
+                "gränsen för springan finns i inspection/gangjarnsprov.txt."
+            )
     lines.extend(
         [
             "",

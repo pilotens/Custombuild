@@ -9,16 +9,25 @@ from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from custombuild_cad.bookcase_sample import sample_step
-from custombuild_domain.cabinet_doors import HINGE, MIN_DOOR_THICKNESS_UM, PLATE, SCREW, door_mounts
+from custombuild_domain.cabinet_doors import (
+    CATALOGUE_OPENING_MDEG,
+    HINGE,
+    MIN_DOOR_THICKNESS_UM,
+    PLATE,
+    SCREW,
+    door_mounts,
+)
 from custombuild_domain.enums import PartRole
 from custombuild_domain.furniture_catalog import resolve_material
 from custombuild_domain.furniture_engine import FurnitureResult
+from custombuild_manufacturing.adapters import adapt_design_result
 from custombuild_manufacturing.model import um_to_mm
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from .cabinet_delivery import DOOR_TRIAL_CSV
+from .documents import label_grain, labels_pdf
 from .part_drawings import part_drawings_pdf
 
 SAMPLE_PATH = "inspection/fackprov.zip"
@@ -165,7 +174,14 @@ def _measurement_sheet(
         "0",
         condition="strikt större efter avdrag för mätosäkerhet",
     )
-    row(leaf_id, "Uppnådd öppningsvinkel", "grader", "93")
+    row(
+        leaf_id,
+        "Uppnådd öppningsvinkel",
+        "grader",
+        um_to_mm(CATALOGUE_OPENING_MDEG),
+        condition="efter avdrag för mätosäkerhet, eller provspecifikationens vinkelkrav med källa",
+    )
+    row(leaf_id, "Luckans fuktkvot vid inpassning", "procent", "", condition="anges före provet")
     return out.getvalue().encode("utf-8-sig")
 
 
@@ -225,6 +241,9 @@ def bay_sample(result: FurnitureResult, files: dict[str, bytes]) -> bytes:
         "design/fack.step": sample_step(files["design/model.step"], ids),
         "ritningar.pdf": part_drawings_pdf(
             result, part_ids=ids, qualification_note="Fackprov på fixtur. Se LAS-MIG.txt."
+        ),
+        "etiketter.pdf": labels_pdf(
+            result, part_ids=ids, grain_axes=label_grain(adapt_design_result(result).parts)
         ),
         "kaplista.csv": _selected_rows(files["bom/cut-list.csv"], "part_id", ids),
         "placering.csv": _selected_rows(files["assembly/parts.csv"], "part_id", ids),
@@ -293,7 +312,8 @@ def bay_sample(result: FurnitureResult, files: dict[str, bytes]) -> bytes:
         "Registrera ett öppet grepp på raden open_through_holes när hela hålet är fritt "
         "på utgångssidan. Kontrollera färdig tjocklek vid båda gångjärnskopparna, minst 18,00 mm "
         "efter avdrag för mätosäkerhet. "
-        "Prova hela svepet till minst 93 grader inklusive vinkelosäkerhet. Mät "
+        "Prova hela svepet till provspecifikationens vinkelkrav efter avdrag för "
+        "vinkelosäkerhet. Utan eget krav med källa gäller 93 grader. Mät "
         "minsta frigång under rörelsen efter ytbehandling. "
         "Frigång minus mätosäkerhet ska vara större än noll. För ändlägen med vägg "
         "eller grannlucka krävs motsvarande hinder i fixturen.\n\n"

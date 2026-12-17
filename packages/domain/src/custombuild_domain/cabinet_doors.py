@@ -15,6 +15,9 @@ from .models import (
 # Sugatsune J95-C24/0T timber leaf, minimum finished thickness at the cup.
 MIN_DOOR_THICKNESS_UM = 18_000
 MAX_DOOR_WIDTH_UM = 800_000  # Two J95 hinges, wood-door application.
+# Catalogue opening angle. Sugatsune states no tolerance, so it is neither a
+# guaranteed minimum nor a proven maximum for one installed hinge.
+CATALOGUE_OPENING_MDEG = 93_000
 PROFILE = "J95-inset-walnut-v1"
 HINGE = "J95-C24/0T-NI"
 PLATE = "J95-P6T-NI"

@@ -19,7 +19,6 @@ from custombuild_domain.furniture import (
     FURNITURE_ENGINE_VERSION,
     FurnitureWorkspace,
     ShelvingIntent,
-    furniture_review_schema,
 )
 from custombuild_domain.furniture_catalog import CATALOG_VERSION, resolve_material
 from custombuild_domain.furniture_dimensions import DIMENSION_REVIEW_VERSION
@@ -42,6 +41,9 @@ from .bookcase_test_results import BookcaseTestResults, bookcase_test_limits
 from .model import um_to_mm
 
 REGISTRY = Path(__file__).with_name("bookcase_qualifications")
+# Bump only when the part geometry, datums or machining that a physical test relied on
+# changes meaning. Text, page layout and extra files in the ZIP keep a test valid.
+PHYSICAL_CONTRACT = "custombuild.fixed-bookcase-physical-contract.v1"
 READBACK_SCHEMA = "custombuild.fixed-bookcase-readback.v2"
 Category = Literal[
     "materials",
@@ -160,13 +162,13 @@ def bookcase_scope(workspace: FurnitureWorkspace) -> str:
             "design": workspace.design.model_dump(mode="json", exclude={"design_id", "revision"}),
             "resolved_model": reference.design_hash,
             "assembly_graph": reference.shelving_result.assembly_graph,
-            "physical_results": "custombuild.bookcase-physical-results.v2",
+            "physical_results": "custombuild.bookcase-physical-results.v3",
             "engine": FURNITURE_ENGINE_VERSION,
             "calculation_rules": RULES_VERSION,
             "family_rules": FURNITURE_RULES_VERSION,
             "dimensions": DIMENSION_REVIEW_VERSION,
             "catalogue": CATALOG_VERSION,
-            "export": furniture_review_schema("shelving"),
+            "physical_contract": PHYSICAL_CONTRACT,
             "readback": READBACK_SCHEMA,
         }
     )
@@ -252,6 +254,7 @@ def _checked_order(workspace: FurnitureWorkspace) -> tuple[FurnitureResult, list
     }
     if spec.intent.base_doors:
         permitted["CB-HARDWARE-001"] = {"WARNING"}
+        permitted["CB-DOOR-MOVEMENT-001"] = {"BLOCK"}
     evaluations = evaluate_furniture(design)["evaluations"]
     problems = [
         r["detail"]
@@ -335,6 +338,9 @@ def _check_test_results(
                 "J95 kräver luckprov för varje fack med skruvfäste, frigång och livslängd."
             )
         door_service.require_openings(design.shelving_result)
+        # J95 leaves are always solid walnut, so the moisture result exists here.
+        assert profile.physical_results.wood_movement is not None
+        profile.physical_results.wood_movement.require_leaf_clearance(design.shelving_result)
         lot = profile.physical_results.carcass_lot
         if lot.minimum_thickness_um - lot.uncertainty_um < MIN_DOOR_THICKNESS_UM:
             raise ValueError(

@@ -13,6 +13,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The release jobs below run only in the canonical repository. After a move or
+  # rename they would otherwise be skipped, which can look like a passed release.
+  release-repository-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the canonical release repository
+        run: |
+          if [ "$GITHUB_REPOSITORY" != 'pilotens/Custombuild' ]; then
+            echo "::error::Release jobs are bound to pilotens/Custombuild, not $GITHUB_REPOSITORY. Update the repository conditions in cd.yml in a reviewed change."
+            exit 1
+          fi
+
   quality-evidence:
     if: >-
       github.repository == 'pilotens/Custombuild' &&

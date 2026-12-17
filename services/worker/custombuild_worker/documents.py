@@ -1450,11 +1450,20 @@ def _draw_exploded_parts(
     canvas.restoreState()
 
 
-def labels_pdf(design: Any) -> bytes:
+def label_grain(parts: Iterable[Any]) -> dict[str, str]:
+    names = {"X": "Fiber längs U", "Y": "Fiber längs V", "NONE": "Ingen fiberriktning"}
+    return {part.part_id: names[part.grain_direction] for part in parts}
+
+
+def labels_pdf(
+    design: Any, *, part_ids: set[str] | None = None, grain_axes: dict[str, str] | None = None
+) -> bytes:
+    """Part labels. `grain_axes` adds the order revision and grain for a furniture package."""
     buffer, canvas = _canvas()
+    selected = [p for p in design.parts if part_ids is None or p.part_id in part_ids]
     label_width = (PAGE_WIDTH - 2 * MARGIN - 12) / 2
     label_height = 112
-    for index, part in enumerate(sorted(design.parts, key=lambda item: item.part_id)):
+    for index, part in enumerate(sorted(selected, key=lambda item: item.part_id)):
         slot = index % 8
         if slot == 0 and index:
             _footer(canvas, "Etiketter – verifiera del-ID före bearbetning och montering")
@@ -1475,17 +1484,28 @@ def labels_pdf(design: Any) -> bytes:
         canvas.drawString(
             x + 8,
             y + label_height - 65,
-            f"{part.material_id}@{part.material_version} · design {design.design_hash[:12]}",
+            f"{part.material_id}@{part.material_version}"
+            + ("" if grain_axes is not None else f" · design {design.design_hash[:12]}"),
         )
+        if grain_axes is not None:
+            canvas.drawString(x + 8, y + label_height - 93, f"design {design.design_hash[:12]}")
+            canvas.setFont("Helvetica-Bold", 7)
+            canvas.drawString(
+                x + 8,
+                y + label_height - 80,
+                f"Revision {design.spec.revision} · {grain_axes[part.part_id]}",
+            )
         widget = qr.QrCodeWidget(_label_qr_payload(design.design_hash, part.part_id))
         bounds = widget.getBounds()
+        # 30 mm on workshop labels, so a phone reads it from a printed sheet.
+        size = 54 if grain_axes is None else 85
         drawing = Drawing(
-            54,
-            54,
-            transform=[54 / (bounds[2] - bounds[0]), 0, 0, 54 / (bounds[3] - bounds[1]), 0, 0],
+            size,
+            size,
+            transform=[size / (bounds[2] - bounds[0]), 0, 0, size / (bounds[3] - bounds[1]), 0, 0],
         )
         drawing.add(widget)
-        renderPDF.draw(drawing, canvas, x + label_width - 64, y + 9)
+        renderPDF.draw(drawing, canvas, x + label_width - size - 10, y + 9)
     _footer(canvas, "Etiketter – verifiera del-ID före bearbetning och montering")
     return _finish(buffer, canvas)
 

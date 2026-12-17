@@ -20,6 +20,8 @@ export function BookcaseWorkshopOrder({ api, project, revision, hash, disabled, 
     return () => controller.abort();
   }, [api, project, revision, hash, attempt]);
   return <div>
+    {status && !status.available && <p><strong>Verkstadsritningar kan inte beställas än.</strong>{" "}
+      Du kan fortfarande spara och hämta granskningspaketet. Det här återstår:</p>}
     <p role="status">{status?.detail ?? "Kontrollerar om den sparade revisionen täcks av en provprofil…"}</p>
     <button disabled={disabled || !status?.available} onClick={onOrder}>Beställ verkstadsritningar</button>
     {status && !status.available && <button type="button" disabled={disabled} onClick={() => {

@@ -650,6 +650,9 @@ jobs:
           pnpm --dir apps/web exec playwright test e2e/production-live.spec.ts \
             --project=firefox-desktop --project=webkit-desktop \
             --output=test-results/crossbrowser-live
+          pnpm --dir apps/web exec playwright test e2e/furniture-live.spec.ts \
+            --grep "sex underskåpsluckor" --project=webkit-desktop \
+            --output=test-results/webkit-bookcase-live
       - name: Collect Compose diagnostics
         if: failure()
         run: |
