@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
 overrides:
+  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
   "nanoid@<3.3.18": "3.3.18"
   "source-map-js@<1.2.2": "1.2.2"
 onlyBuiltDependencies:

@@ -120,7 +120,7 @@ def test_prod_ci_probes_the_exact_executed_native_runtimes() -> None:
 
     for required in (
         "exec -T web /usr/bin/node --version",
-        '"v24.22.2"',
+        '"v24.22.3"',
         "process.execPath !== '/usr/bin/node'",
         "exec -T api /opt/custombuild-venv/bin/python -",
         "exec -T worker /opt/custombuild-venv/bin/python -",
@@ -157,7 +157,7 @@ def test_prod_ci_sboms_prove_native_interpreter_package_versions() -> None:
         "require_exact_package",
         "reject_package_prefix",
         "sbom-web.spdx.json",
-        "nodejs-24 24.22.2-r2",
+        "nodejs-24 24.22.3-r0",
         "nodejs-26",
         "sbom-${component}.spdx.json",
         "python-3.14",
@@ -171,6 +171,24 @@ def test_prod_ci_sboms_prove_native_interpreter_package_versions() -> None:
                 Path(__file__).resolve().parents[2] / "services" / component / "Dockerfile"
             ).read_text()
             assert f"{package}={version}" in recipe
+
+
+def test_postgres_requires_patched_gosu_in_final_filesystem_and_live_runtime() -> None:
+    from scripts.release_evidence_gate import REQUIRED_NATIVE_PACKAGES
+
+    repo = Path(__file__).resolve().parents[2]
+    recipe = (repo / "infra/postgres/Dockerfile").read_text()
+    workflow = _workflow()
+    assert "PG_VERSION=18.7 PGDATA=/var/lib/postgresql/18/docker" in recipe
+    assert "go mod verify" in recipe and "go build -mod=readonly" in recipe
+    assert "COPY --from=gosu-builder --chmod=755 /out/gosu /usr/bin/gosu" in recipe
+    assert "rm /usr/local/bin/gosu && ln -s /usr/bin/gosu /usr/local/bin/gosu" in recipe
+    assert "gosu postgres sh -ec" in recipe
+    assert "FROM scratch" in recipe and "COPY --from=prepared / /" in recipe
+    assert "exec -T postgres /usr/local/bin/gosu --version" in workflow
+    assert "1.19 (go1.26.11 on linux/" in workflow
+    assert 'sbom-postgres.spdx.json" stdlib go1.26.11' in workflow
+    assert ("stdlib", "go1.26.11") in REQUIRED_NATIVE_PACKAGES["postgres"]
 
 
 def test_prod_ci_pins_every_scan_to_the_reviewed_grype_toolchain() -> None:

@@ -56,6 +56,7 @@ def test_cd_runs_read_only_pr_evidence_but_privileged_jobs_are_main_push_only() 
 
     jobs = loaded["jobs"]
     assert set(jobs) == {
+        "release-repository-guard",
         "quality-evidence",
         "build-images",
         "linuxcnc-interpreter-oracle",
@@ -63,6 +64,11 @@ def test_cd_runs_read_only_pr_evidence_but_privileged_jobs_are_main_push_only() 
         "publish-images",
         "deployment-descriptor",
     }
+    guard = jobs["release-repository-guard"]
+    # It must fail visibly in another repository, so it cannot itself be conditional.
+    assert "if" not in guard and guard["permissions"] == {}
+    assert "'pilotens/Custombuild'" in guard["steps"][0]["run"]
+    assert "exit 1" in guard["steps"][0]["run"]
     for job in jobs.values():
         assert job["runs-on"] == "ubuntu-24.04"
     for name in ("quality-evidence", "build-images", "test-release-bundle"):

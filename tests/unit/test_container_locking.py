@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 import pytest
@@ -242,10 +243,10 @@ def test_all_external_container_images_are_digest_pinned() -> None:
     assert external_images
     assert all("@sha256:" in image for image in external_images)
     assert web.count("@sha256:") == 3
-    assert "ARG NODE_VERSION=24.22.2" in web
+    assert "ARG NODE_VERSION=24.22.3" in web
     assert (
-        "node:24.22.2-trixie-slim@sha256:"
-        "0820eaa85e07d0490446dd01d14707e17e6108a36988cf374899cd057eb3812d"
+        "node:24.22.3-trixie-slim@sha256:"
+        "af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0"
     ) in web
     assert (
         "cgr.dev/chainguard/glibc-dynamic:latest@sha256:"
@@ -260,14 +261,14 @@ def test_all_external_container_images_are_digest_pinned() -> None:
         "libbrotlicommon1=1.2.1-r3",
         "libbrotlidec1=1.2.1-r3",
         "libbrotlienc1=1.2.1-r3",
-        "openssl-4.0-libcrypto=4.0.3-r8",
+        "openssl-4.0-libcrypto=4.0.4-r0",
         "icu79-data-full=79.1-r1",
         "libicu79=79.1-r1",
         "libnghttp2-14=1.71.0-r0",
-        "openssl-4.0-libssl=4.0.3-r8",
+        "openssl-4.0-libssl=4.0.4-r0",
         "libuv=1.53.0-r0",
         "zlib=1.3.2.1_rc20260921-r2",
-        "nodejs-24=24.22.2-r2",
+        "nodejs-24=24.22.3-r0",
     ):
         assert package in web
     assert "COPY --from=base /usr/local/bin/node" not in web
@@ -275,7 +276,7 @@ def test_all_external_container_images_are_digest_pinned() -> None:
     assert 'ENTRYPOINT ["/usr/bin/node"]' in web
     assert 'CMD ["/usr/bin/node", "-e"' in web
     assert "require('node:inspector')" in web
-    assert "process.version !== 'v24.22.2'" in web
+    assert "process.version !== 'v24.22.3'" in web
     assert "apt-get" not in web
 
 
@@ -331,7 +332,7 @@ def test_python_runtimes_are_minimal_pinned_and_keep_python_313(dockerfile: str)
     for package in (
         "py3-pip-wheel=26.2.2-r2",
         "libbz2-1=1.0.8-r30",
-        "openssl-4.0-libcrypto=4.0.3-r8",
+        "openssl-4.0-libcrypto=4.0.4-r0",
         "libexpat1=2.10.0-r1",
         "libffi=3.8.0-r2",
         "gdbm=1.26-r9",
@@ -341,7 +342,7 @@ def test_python_runtimes_are_minimal_pinned_and_keep_python_313(dockerfile: str)
         "ncurses=6.6.20261031-r0",
         "readline=8.3-r3",
         "sqlite-libs=3.54.1-r0",
-        "openssl-4.0-libssl=4.0.3-r8",
+        "openssl-4.0-libssl=4.0.4-r0",
         "libuuid=2.42.4-r2",
         "zlib=1.3.2.1_rc20260921-r2",
         "python-3.13-base=3.13.18_git20261030-r0",
@@ -396,17 +397,17 @@ def test_python_runtime_build_probes_import_the_real_entrypoint_dependencies() -
         (
             "apps/web/Dockerfile",
             20,
-            "c63f4ad041b38a0f30df9f4a18e8dfac4ad2411840ff114d32dc57ce2d8ce4ec",
+            "66a00fc86a7f7069f7de8cd64d87855327863ec8d5c6e3bdb72a6a74cd723ac1",
         ),
         (
             "services/api/Dockerfile",
             28,
-            "7c3ee343ab7b5ce429bf3e4261742aee04b8e80151a459ed76dd30cc25ea6dc2",
+            "3c74e0110b643623502f035b57230f4b8495e6f26136adf4e42ed670c430d64b",
         ),
         (
             "services/worker/Dockerfile",
             53,
-            "aefade11386262b51c3f6b9a2f7129b2ba0a3e6cc04ee8b2a0a9828cbfa226b7",
+            "3af8436e5d22c09ff0cd01a7f1b0e8c16955176ea088a6abb428614d079728a3",
         ),
     ),
 )
@@ -420,6 +421,10 @@ def test_wolfi_runtime_rejects_unreviewed_transitive_package_changes(
     assert "/base-chroot/lib/apk/db/installed | sort" in source
     assert f'wc -l < /tmp/runtime-package-closure)" = "{package_count}"' in source
     assert closure_sha256 in source
+    selection = source.split("apk add --no-cache --no-scripts --root /base-chroot", 1)[1]
+    pins = sorted(re.findall(r"([\w.+-]+=[\w.+~-]+)", selection.split("&&", 1)[0]))
+    assert len(pins) == package_count
+    assert hashlib.sha256(("\n".join(pins) + "\n").encode()).hexdigest() == closure_sha256
 
 
 def test_worker_runtime_packages_are_scanner_visible_and_exact() -> None:
@@ -464,7 +469,7 @@ def test_worker_runtime_packages_are_scanner_visible_and_exact() -> None:
 
 def test_ci_uses_the_same_node_release_as_the_web_image() -> None:
     web = Path("apps/web/Dockerfile").read_text(encoding="utf-8")
-    expected = "24.22.2"
+    expected = "24.22.3"
 
     assert f"ARG NODE_VERSION={expected}" in web
     for workflow in (".github/workflows/ci.yml", ".github/workflows/prod-ci.yml"):
@@ -491,17 +496,17 @@ def test_seaweedfs_runtime_is_source_verified_and_shell_free() -> None:
     workflow = Path(".github/workflows/supply-chain.yml").read_text(encoding="utf-8")
 
     assert (
-        "golang:1.26.9-alpine3.24@sha256:"
-        "3082400e369fa24d5fc60bca20edab3f6d604e0c5a690ec66b295eff4dd87ade"
+        "golang:1.26.11-alpine3.24@sha256:"
+        "ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab"
     ) in dockerfile
     assert "ENV GOTOOLCHAIN=local" in dockerfile
     assert (
         "ADD --checksum=sha256:800a91693e2a4e974ef0e2a157b6a04eff9f4df507303b1cff31b0601081fc30"
     ) in dockerfile
     overrides_sha256 = hashlib.sha256(overrides).hexdigest()
-    assert overrides_sha256 == "b03ac9c9a2b22047f2bc0ed6d2a8a6945af8118cca0bf5237740b3e11609cac1"
+    assert overrides_sha256 == "a6738e72cd1a9d3b739d191979a2283d015c20220b973fe75affba343b89b57b"
     assert f"ARG SEAWEEDFS_SECURITY_OVERRIDES_SHA256={overrides_sha256}" in dockerfile
-    assert "github.com/apache/thrift@v0.24.0" in dockerfile
+    assert "github.com/apache/thrift@v0.25.0" in dockerfile
     assert "go.etcd.io/etcd/client/pkg/v3@v3.7.1" in dockerfile
     assert "golang.org/x/crypto@v0.58.0" in dockerfile
     assert "golang.org/x/image@v0.45.0" in dockerfile
@@ -524,8 +529,8 @@ def test_seaweedfs_runtime_is_source_verified_and_shell_free() -> None:
         f"{runtime_tmp}:size=64m,mode=1777" in compose_config["services"]["object-storage"]["tmpfs"]
     )
     for expected in (
-        'test "$go_version" = "1.26.9"',
-        'test "$apache_thrift_version" = "0.24.0"',
+        'test "$go_version" = "1.26.11"',
+        'test "$apache_thrift_version" = "0.25.0"',
         'test "$etcd_client_pkg_version" = "3.7.1"',
         'test "$x_crypto_version" = "0.58.0"',
         'test "$x_image_version" = "0.45.0"',

@@ -71,9 +71,9 @@ COPY --from=runtime-base / /base-chroot
 RUN apk add --no-cache --no-scripts --root /base-chroot \
       ca-certificates-bundle=20261020-r0 \
       gdbm=1.26-r9 \
-      glibc-2.44-locale-posix=2.44-r14 \
-      glibc-2.44=2.44-r14 \
-      ld-linux-2.44=2.44-r14 \
+      glibc-2.44-locale-posix=2.44-r16 \
+      glibc-2.44=2.44-r16 \
+      ld-linux-2.44=2.44-r16 \
       libLLVM-23=23.1.5-r0 \
       libbrotlicommon1=1.2.1-r3 \
       libbrotlidec1=1.2.1-r3 \
@@ -109,8 +109,8 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
       mpdecimal=4.0.1-r6 \
       ncurses-terminfo-base=6.6.20261031-r0 \
       ncurses=6.6.20261031-r0 \
-      openssl-4.0-libcrypto=4.0.3-r8 \
-      openssl-4.0-libssl=4.0.3-r8 \
+      openssl-4.0-libcrypto=4.0.4-r0 \
+      openssl-4.0-libssl=4.0.4-r0 \
       openssl-provider-legacy-allowed=4.1.0-r0 \
       py3-pip-wheel=26.2.2-r2 \
       python-3.13-base=3.13.18_git20261030-r0 \
@@ -126,7 +126,7 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
     && awk 'BEGIN { RS=""; FS="\n" } { name=""; version=""; for (i=1; i<=NF; i++) { if ($i ~ /^P:/) name=substr($i,3); if ($i ~ /^V:/) version=substr($i,3) } if (name != "") print name "=" version }' \
       /base-chroot/lib/apk/db/installed | sort > /tmp/runtime-package-closure \
     && test "$(wc -l < /tmp/runtime-package-closure)" = "53" \
-    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "aefade11386262b51c3f6b9a2f7129b2ba0a3e6cc04ee8b2a0a9828cbfa226b7"
+    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "3af8436e5d22c09ff0cd01a7f1b0e8c16955176ea088a6abb428614d079728a3"
 
 COPY --from=builder /opt/custombuild-venv /base-chroot/opt/custombuild-venv
 COPY --from=builder /app/packages /base-chroot/app/packages

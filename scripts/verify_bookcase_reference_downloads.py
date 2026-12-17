@@ -172,7 +172,7 @@ def inspect_files(path, revision):
         manifest = document("manifest.json")
         design_hash = manifest["design_hash"]
         assert order["revision"] == manifest["revision"] == revision
-        assert manifest["schema_version"] == "custombuild.shelving-workshop-review.v17"
+        assert manifest["schema_version"] == "custombuild.shelving-workshop-review.v26"
         assert manifest["production_qualified"] is False
         intent = order["intent"]
         assert (
@@ -227,6 +227,17 @@ def inspect_files(path, revision):
         assert len(bom_rows) == len(cut_rows) == 57
         bom = {r["part_id"]: r for r in bom_rows}
         cutlist = {r["part_id"]: r for r in cut_rows}
+        for row in cut_rows:
+            assert (row["design_hash"], row["revision"]) == (design_hash, str(revision))
+            assert row["blank_status"] == "KAPMAN_EJ_ANGIVEN"
+            assert not row["minimum_blank_width_mm"] and not row["minimum_blank_height_mm"]
+        labels = "\n".join(
+            page.extract_text()
+            for page in PdfReader(BytesIO(archive.read("labels/part-labels.pdf"))).pages
+        )
+        assert all(labels.count(part_id) == 1 for part_id in ids)
+        assert labels.count(f"Revision {revision} ") == len(ids)
+        assert labels.count(f"design {design_hash[:12]}") == len(ids)
         assert len(ids) == len(reference) == 57 and bom.keys() == cutlist.keys() == ids
         pairs = rows(archive, "inspection/fogprov.csv")
         pair_by_id = {row["pilot_id"]: row for row in pairs}
