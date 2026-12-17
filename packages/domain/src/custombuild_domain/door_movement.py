@@ -57,7 +57,8 @@ def leaf_clearances(
         if door.grain_direction != GrainDirection.Z:
             raise ValueError("Luckans fiberriktning måste vara stående i rörelseberäkningen.")
         index = door.instance_index
-        right = by_key["right-side" if index == p.vertical_divider_count else f"base-side-{index + 1}"]
+        last = index == p.vertical_divider_count
+        right = by_key["right-side" if last else f"base-side-{index + 1}"]
         free_edge = door.placement.x_um + door.finished_size.width_um
         rows.append(
             LeafClearance(
