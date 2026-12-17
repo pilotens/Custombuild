@@ -40,7 +40,7 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
 
   test("sex underskåpsluckor: ändrad fackindelning och återlästa beslag i två revisioner", async ({page, request}, info) => {
     test.setTimeout(900_000);
-    const project = await provisionLiveProject(request, info, "cabinet-doors");
+    const project = await provisionLiveProject(request, info, `cabinet-doors-${info.project.name.split("-")[0]}`);
     await selectProjectBeforeNavigation(page, project);
     await page.goto("/furniture?family=shelving");
     await page.getByRole("button", {name: "Öppna valnötsbokhylla med sex gångjärnsluckor"}).click();
