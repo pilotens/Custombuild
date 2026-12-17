@@ -53,8 +53,10 @@ export function standingFitAlternative(site: FurnitureInstallation, preview?: Fu
     // A smaller observed gap at the original datum adds to the reservation needed.
     const shortfall = wall.measured_distance_um == null ? 0 : Math.max(0, site[key]! - wall.measured_distance_um);
     const required = wall.required_reservation_um! + shortfall;
-    // A moving side must clear the wall strictly. Round up to the next 10 mm.
-    const planned = wall.step_number == null ? required : (Math.floor(required / 10_000) + 1) * 10_000;
+    // Only propose a planning margin. A changed datum requires a fresh measurement.
+    const planned = wall.step_number == null
+      ? required + (wall.required_reservation_um! > 0 ? 4_000 : 0)
+      : (Math.floor(required / 10_000) + 1) * 10_000;
     next[key] = Math.max(site[key]!, planned);
   }
   const rise = Math.max(0, review.minimum_height_from_base_um - current.height_um);
@@ -66,7 +68,9 @@ export function standingFitAlternative(site: FurnitureInstallation, preview?: Fu
       INSTALLATION_ALLOWANCES.every(([key]) => next[key] === site[key])) return null;
   const width = next.width_um - next.left_allowance_um! - next.right_allowance_um!;
   const height = next.height_um - next.bottom_allowance_um! - next.top_allowance_um!;
-  if (width < 250_000 || width > 6_000_000 || height < 300_000 || height > 4_000_000) return null;
+  const depth = next.depth_um - next.front_allowance_um! - next.rear_allowance_um!;
+  if (width < 250_000 || width > 6_000_000 || height < 300_000 || height > 4_000_000 ||
+    depth < 100_000 || depth > 1_200_000) return null;
   return invalidateMovedDatums(site, next);
 }
 

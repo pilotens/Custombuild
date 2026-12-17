@@ -157,13 +157,15 @@ def review_standing_site(
                 measured_margin_um=observed_margin,
             )
         )
-        if step is None and margin is not None and margin < 0:
+        # A stationary panel may sit against a bare datum. At a skirting
+        # projection it needs positive space even without an assembly stroke.
+        if step is None and margin is not None and (margin < 0 or (required > 0 and margin == 0)):
             conflicts = True
             issues.append(
                 {
                     "code": f"STANDING_{wall.upper()}_CLEARANCE",
-                    "message": f"Stommen går in i listen vid {WALL_NAMES[wall]}. "
-                    f"Reservera minst {to_mm(required):f} mm och räkna om stommen.",
+                    "message": f"Montagespel saknas vid listen mot {WALL_NAMES[wall]}. "
+                    f"Reservera mer än {to_mm(required):f} mm och räkna om stommen.",
                 }
             )
         if step is not None and margin is not None and margin <= 0:
@@ -180,7 +182,9 @@ def review_standing_site(
         if (
             observed is not None
             and observed_margin is not None
-            and (observed_margin < 0 or (observed_margin == 0 and step is not None))
+            and (
+                observed_margin < 0 or (observed_margin == 0 and (step is not None or required > 0))
+            )
         ):
             conflicts = True
             issues.append(
@@ -188,7 +192,7 @@ def review_standing_site(
                     "code": f"STANDING_{wall.upper()}_MEASURED_CLEARANCE",
                     "message": f"Uppmätt avstånd från stommens slutläge till {WALL_NAMES[wall]} är "
                     f"{to_mm(observed):f} mm. Konstruktionen behöver {to_mm(required):f} mm från "
-                    "väggytan bakom eventuell list. Ändra stomläget eller måtten och mät på nytt.",
+                    "väggytan bakom eventuell list plus montagespel. Ändra läget och mät på nytt.",
                 }
             )
         if reserved is None:

@@ -327,8 +327,10 @@ def _movement_note(result: FurnitureResult) -> str:
     rise = leaf.maximum_rise_permille
     return (
         f"Fuktrörelse: bredaste luckan sväller upp till {per_point} mm per procentenhet "
-        f"fuktkvot. Springan räcker till högst {rise // 10},{rise % 10} procentenheters "
-        "ökning efter inpassning. Anteckna fuktkvoten vid inpassning och platsens högsta "
+        f"fuktkvot inom 6–14 %. Efter tolerans för lucka och motkant återstår "
+        f"{um_to_mm(leaf.usable_reveal_um).replace('.', ',')} mm före mätosäkerhet. "
+        f"Räkna med högst {rise // 10},{rise % 10} procentenheters ökning efter inpassning. "
+        "Dra också av mätosäkerhet. Anteckna fuktkvoten vid inpassning och platsens högsta "
         f"fuktkvot. Överstiger skillnaden gränsen ska luckan ändras före provet. "
         f"Källa: {MOVEMENT_SOURCE}."
     )

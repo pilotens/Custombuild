@@ -522,7 +522,7 @@ export function FurnitureStudio({ api, principal, initialFamily = "table", initi
         })}
       </div>}
       {solidWood && intent.family === "shelving" && !!longestBlanks?.length && carcassStock && <p>
-        För de längsta delarna behövs {longestBlanks.length} obrutna ämnen på {micrometresToMillimetreText(carcassStock.minimum_along_grain_um)} mm längs fibern.
+        För de längsta delarna behövs {longestBlanks.length} obrutna ämnen på {micrometresToMillimetreText(carcassStock.minimum_along_grain_um)} mm längs fibern. Verkstadens kapmån per kant tillkommer.
         Kontrollera tillgången i vald batch.
       </p>}
       {intent.family === "shelving" && (intent.trial_angle || intent.base_doors)

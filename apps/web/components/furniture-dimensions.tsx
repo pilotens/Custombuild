@@ -89,7 +89,8 @@ export function InstallationEditor({ workspace, onChange, onError, preview }: Ed
       </div>)}
       {alternative && proposed ? <div>
         <p>Platsalternativ inom kundmåtten: stomme {proposed.width_um/1000} × {proposed.height_um/1000} × {proposed.depth_um/1000} mm.
-          Sidornas reservation avrundas uppåt vid gavelrörelse. Upptill ingår minst 20 mm planeringsmån över trädelarnas rörelse.</p>
+          Vid gavelrörelse avrundas reservationen uppåt. Vid en list utan rörelse föreslås minst 4 mm spel.
+          Upptill ingår minst 20 mm över trädelarnas rörelse. Kontrollmät efter ändring.</p>
         <button type="button" onClick={() => onChange({ ...workspace, design: { ...workspace.design,
           installation: alternative, intent: { ...workspace.design.intent, ...proposed },
         } }, "carcass")}>Använd platsalternativ</button>

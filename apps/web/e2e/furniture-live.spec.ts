@@ -117,7 +117,7 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
         " r=json.loads(z.read('inspection/door-hardware.json'))",
         " samples=list(csv.DictReader(io.StringIO(z.read('inspection/luckprov-per-fack.csv').decode('utf-8-sig'))))",
         " n=int(sys.argv[2]); rev=int(sys.argv[3])",
-        " assert m['schema_version']=='custombuild.shelving-workshop-review.v26'",
+        " assert m['schema_version']=='custombuild.shelving-workshop-review.v27'",
         " assert r['design_hash']==m['design_hash'] and not m['production_qualified']",
         " checks=list(csv.DictReader(io.StringIO(z.read('inspection/first-article-checks.csv').decode('utf-8-sig'))))",
         " assert checks and all(c['revision']==str(rev) and c['design_hash']==m['design_hash'] and c['measurement_uncertainty']=='' for c in checks)",
@@ -154,6 +154,10 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
         " assert len([row for row in cut if row['part_id']==part])==1",
         " assert all(c['revision']==str(rev) and c['design_hash']==m['design_hash'] and c['grain_direction'] and c['blank_status']=='KAPMAN_EJ_ANGIVEN' for c in cut)",
         " assert z.read('labels/part-labels.pdf').startswith(b'%PDF-')",
+        " assert all(not c['raw_width_mm'] and not c['raw_height_mm'] for c in cut)",
+        " ops=list(csv.DictReader(io.StringIO(z.read('manufacturing/bearbetningar.csv').decode('utf-8-sig'))))",
+        " if rev==1: assert len(ops)==387 and sum(int(o['relief_count']) for o in ops)==200",
+        " assert all(o['design_hash']==m['design_hash'] and o['revision']==str(rev) for o in ops)",
         " joints=list(csv.DictReader(io.StringIO(z.read('assembly/connections.csv').decode('utf-8-sig'))))",
         " hinged=[j for j in joints if j['joint_id'] in {'J95-3-1','J95-3-2'}]",
         " assert len(hinged)==2 and all(j['quantity']==j['plate_quantity']=='1' and j['screw_quantity']=='6' for j in hinged)",
@@ -260,7 +264,7 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
       " assert len(graph['graph']['steps'])==56",
       " trial=json.loads(z.read('inspection/kvalificeringsprov.json'))",
       " assert trial['design_hash']==manifest['design_hash'] and trial['type_test_results'] is None",
-      " assert trial['order_requirements']['joint_shear_n']==10784 and trial['order_requirements']['assembly_steps']==list(range(1,57))",
+      " assert trial['order_requirements']['joint_shear_n']==10772 and trial['order_requirements']['assembly_steps']==list(range(1,57))",
       " pairs=list(csv.DictReader(io.StringIO(z.read('inspection/fogprov.csv').decode('utf-8-sig'))))",
       " assert len(pairs)==196 and len({r['joint_id'] for r in pairs})==98",
       " assert all(r['design_hash']==manifest['design_hash'] and r['drawing'] in z.namelist() and not r['inspection_result'] for r in pairs)",
@@ -295,6 +299,7 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
     await width.blur();
     await page.getByRole("button", {name: "Använd platsalternativ"}).click();
     await expect(width).toHaveValue("4280");
+    await expect(page.getByLabel("Djup (mm)", {exact: true})).toHaveValue("256");
     await expect(page.getByLabel("Höjd (mm)", {exact: true})).toHaveValue("2500");
     const leftMeasurement = page.getByLabel("Vänster vägg · uppmätt avstånd (mm)");
     await leftMeasurement.fill("25");
@@ -320,7 +325,7 @@ test.describe("möbelfamiljer med verklig API, databas, kö och CAD-worker", () 
       " site=json.loads(after.read('assembly/required-space.json'))['standing_site']",
       " assert site['state']=='requires_measurement' and site['minimum_ceiling_height_um']==2518000",
       " assert site['measured_ceiling_height_um'] is None and site['measured_front_space_um'] is None",
-      " assert [w['margin_um'] for w in site['walls']]==[4000,4000,0]",
+      " assert [w['margin_um'] for w in site['walls']]==[4000,4000,4000]",
       " assert [w['measured_distance_um'] for w in site['walls']]==[None,None,None]",
       " assert [w['measured_margin_um'] for w in site['walls']]==[None,None,None]",
       " assert new['spec']['revision']==2 and new['design_hash']!=old['design_hash']",

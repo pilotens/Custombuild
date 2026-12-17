@@ -43,8 +43,8 @@ from .model import um_to_mm
 REGISTRY = Path(__file__).with_name("bookcase_qualifications")
 # Bump only when the part geometry, datums or machining that a physical test relied on
 # changes meaning. Text, page layout and extra files in the ZIP keep a test valid.
-PHYSICAL_CONTRACT = "custombuild.fixed-bookcase-physical-contract.v1"
-READBACK_SCHEMA = "custombuild.fixed-bookcase-readback.v2"
+PHYSICAL_CONTRACT = "custombuild.fixed-bookcase-physical-contract.v2"
+READBACK_SCHEMA = "custombuild.fixed-bookcase-readback.v3"
 Category = Literal[
     "materials",
     "connection",
@@ -162,7 +162,7 @@ def bookcase_scope(workspace: FurnitureWorkspace) -> str:
             "design": workspace.design.model_dump(mode="json", exclude={"design_id", "revision"}),
             "resolved_model": reference.design_hash,
             "assembly_graph": reference.shelving_result.assembly_graph,
-            "physical_results": "custombuild.bookcase-physical-results.v3",
+            "physical_results": "custombuild.bookcase-physical-results.v4",
             "engine": FURNITURE_ENGINE_VERSION,
             "calculation_rules": RULES_VERSION,
             "family_rules": FURNITURE_RULES_VERSION,

@@ -11,8 +11,8 @@ from .bookcase_test_results import BookcaseTestResults
 from .exporters import cut_list_csv
 from .model import PartSpec, um_to_mm
 
-# raw_* equals the finished size until a workshop has stated its allowance. The list
-# says so on every row instead of presenting the finished size as a purchasable blank.
+# Neither raw_* nor minimum_blank_* is a purchasing dimension without an allowance.
+# The separate intent document keeps pre-trim geometry for the CAD coordinate system.
 ALLOWANCE_MISSING = "KAPMAN_EJ_ANGIVEN"
 ALLOWANCE_INCLUDED = "MINSTA_AMNE_INKL_KAPMAN"
 ORDER_COLUMNS = (
@@ -55,6 +55,8 @@ def bookcase_cut_list(
         writer.writerow(
             {
                 **row,
+                "raw_width_mm": blank.get("minimum_blank_width_mm", ""),
+                "raw_height_mm": blank.get("minimum_blank_height_mm", ""),
                 "part_name": source.semantic_key,
                 "revision": result.spec.revision,
                 "design_hash": result.design_hash,

@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import re
+from decimal import Decimal
 from typing import Any
 
 from custombuild_cad.bookcase_readback import (
@@ -22,6 +23,7 @@ from pypdf import PdfReader
 
 from .bookcase_drawings import mm, verify_panel_dxf
 from .bookcase_joint_sheet import joint_measurement_sheet
+from .bookcase_machining import MACHINING_PATH, machining_sheet
 
 
 def order_identity(result: FurnitureResult) -> dict[str, object]:
@@ -60,7 +62,9 @@ def verify_panels_from_order(result: FurnitureResult) -> None:
             deck_top + r * t + (r + 1) * opening + min(r + 1, extra) for r in range(i.shelf_count)
         ]
     inside = clear_height + 2 * bite
-    shelf_depth = d - back - (16_350 if i.trial_angle else 16_000)
+    shelf_depth = d - back - 16_000
+    if i.trial_angle:
+        shelf_depth = ((shelf_depth - 3_350) // 1_000) * 1_000
     # Origin and finished X/Y/Z of each blank, calculated directly from the order.
     wanted = {
         "left-side": (0, 0, 0, t, d, h),
@@ -131,9 +135,31 @@ def verify_part_labels(result: FurnitureResult, payload: bytes, revision_note: s
         text.count(f"design {result.design_hash[:12]}"),
     ) != (len(result.parts), len(result.parts)):
         raise ValueError("Deletiketterna saknar en del eller tillhör en annan revision.")
+    for part in result.parts:
+        a, b, normal, _ = PLANES[part.a_side.value]
+        dims = " / ".join(mm(size(part)[i]) for i in (a, b, normal))
+        grain = {"xyz"[a]: "Fiber längs U", "xyz"[b]: "Fiber längs V"}.get(
+            part.grain_direction.value, "Ingen fiberriktning"
+        )
+        front = (
+            "U-min" if a == 1 else "V-min" if b == 1
+            else "B" if part.b_side.value == "front" else "A"
+        )
+        expected = (
+            f"{part.semantic_key}\n{part.part_id}\nU/V/T {dims} mm\n"
+            f"{part.material_id}@{part.material_version}\n"
+            f"design {result.design_hash[:12]}\n{revision_note}· {grain}\n"
+            f"Front {front} · A {part.a_side.value} · B {part.b_side.value}"
+        )
+        if expected not in text:
+            raise ValueError(f"Deletiketterna har fel mått, ID eller fiber för {part.part_id}.")
 
 
 def verify_panel_documents(result: FurnitureResult, files: dict[str, bytes]) -> None:
+    if files.get(MACHINING_PATH) != machining_sheet(
+        result, files["manufacturing/manufacturing-intent.json"]
+    ):
+        raise ValueError("Bearbetningslistan avviker från delarnas geometri eller revision.")
     bom = indexed_csv_rows(files, "bom/parts.csv", "part_id")
     cut = indexed_csv_rows(files, "bom/cut-list.csv", "part_id")
     assembly = indexed_csv_rows(files, "assembly/parts.csv", "part_id")
@@ -184,11 +210,18 @@ def verify_panel_documents(result: FurnitureResult, files: dict[str, bytes]) -> 
         common.update(material_id=p.material_id, material_version=p.material_version)
         raw = size(p, raw=True)
         pos = p.placement
+        row = cut[pid]
+        trim = row["trim_allowance_per_edge_mm"]
+        allowance = int(Decimal(trim) * 1000) if trim else 0
+        blanks = tuple(mm(raw[i] + 2 * allowance) if allowance else "" for i in (a, b))
         if (
             any(r[k] != v for r in (bom[pid], cut[pid]) for k, v in common.items())
             or bom[pid]["quantity"] != "1"
             or cut[pid]["instance_id"] != f"{pid}:001"
-            or (cut[pid]["raw_width_mm"], cut[pid]["raw_height_mm"]) != (mm(raw[a]), mm(raw[b]))
+            or (trim and (allowance <= 0 or mm(allowance) != trim))
+            or row["blank_status"] != ("MINSTA_AMNE_INKL_KAPMAN" if trim else "KAPMAN_EJ_ANGIVEN")
+            or (row["raw_width_mm"], row["raw_height_mm"]) != blanks
+            or (row["minimum_blank_width_mm"], row["minimum_blank_height_mm"]) != blanks
             or assembly[pid]["part_name"] != p.semantic_key
             or tuple(int(assembly[pid][k]) for k in ("x_um", "y_um", "z_um"))
             != (pos.x_um, pos.y_um, pos.z_um)

@@ -20,6 +20,7 @@ from .models import (
     TRIAL_EDGE_TOLERANCE_UM,
     TRIAL_FRONT_STOP_CLEARANCE_UM,
     TRIAL_GROOVE_BOTTOM_CLEARANCE_UM,
+    TRIAL_MIN_REAR_LAND_UM,
     TRIAL_STOCK_TOLERANCE_UM,
     AssemblyEdge,
     AssemblyGraph,
@@ -146,8 +147,10 @@ class BookcaseEngine:
             )
         )
         if p.trial_angle:
-            # Keep the cutter and rear relief clear of the original back groove.
-            shelf_depth -= TRIAL_FRONT_STOP_CLEARANCE_UM
+            # Retreat only the shelf and its stopped dado. Preserve front datum,
+            # capture of the back and the insertion gap. Round toward more land.
+            shelf_depth -= TRIAL_FRONT_STOP_CLEARANCE_UM + TRIAL_MIN_REAR_LAND_UM
+            shelf_depth = (shelf_depth // mm(1)) * mm(1)
         divider_depth = (
             p.depth_um - mm(12) if p.back_panel == BackPanelType.INSET_GROOVE else shelf_depth
         )

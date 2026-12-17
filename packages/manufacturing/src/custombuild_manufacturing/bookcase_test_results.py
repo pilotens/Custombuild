@@ -23,6 +23,7 @@ class BookcaseTestLimits(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     joint_shear_n: Positive
     row_payload_n: Nonnegative
+    total_shelf_payload_n: Nonnegative
     maximum_shelf_deflection_um: Positive
     horizontal_force_n: Nonnegative
     minimum_tip_factor_permille: Positive
@@ -41,6 +42,7 @@ def bookcase_test_limits(
     return BookcaseTestLimits(
         joint_shear_n=design.minimum_retention_shear_load_n,
         row_payload_n=p.shelf_load_n if p.shelf_count else 0,
+        total_shelf_payload_n=p.shelf_load_n * p.shelf_count,
         maximum_shelf_deflection_um=values["CB-DEFLECTION-001"],
         horizontal_force_n=p.assumed_horizontal_force_n,
         minimum_tip_factor_permille=values["CB-TIP-001"],
@@ -138,6 +140,21 @@ class WoodMovementTest(BaseModel):
     leaf_fitted_permille: Positive | None = Field(default=None, exclude_if=lambda v: v is None)
 
     def require_leaf_clearance(self, design: DesignResult) -> None:
+        self.require_clearance()
+        uncertainty = self.moisture_uncertainty_permille
+        # USDA table 13-5 only supports this linear walnut model at 6–14%.
+        # Bracket both extremes of a measured fitting, including uncertainty
+        # in the dry and wet endpoints. A wetter fit must not hide a missing test.
+        low = max(60, self.tested_dry_permille + uncertainty)
+        high = min(140, self.tested_wet_permille - uncertainty)
+        fit = self.leaf_fitted_permille
+        if not (low <= self.use_min_permille < self.use_max_permille <= high) or (
+            fit is not None and not (low <= fit - uncertainty <= fit + uncertainty <= high)
+        ):
+            raise ValueError(
+                "Fuktprovet måste täcka bruk och inpassning inklusive mätosäkerhet "
+                "inom beräkningsområdet 6–14 % fuktkvot."
+            )
         fitted = (
             self.use_min_permille
             if self.leaf_fitted_permille is None
@@ -145,11 +162,14 @@ class WoodMovementTest(BaseModel):
         )
         rise = max(0, self.use_max_permille - fitted)
         for leaf in leaf_clearances(design.parts, design.spec.parameters):
-            if not leaf.clears(rise):
+            if swelling_um(leaf.width_um, rise) + self.clearance_uncertainty_um >= (
+                leaf.usable_reveal_um
+            ):
                 raise ValueError(
                     f"{leaf.leaf}: luckan kan svälla {swelling_um(leaf.width_um, rise)} µm över "
                     f"platsens fuktintervall men har {leaf.usable_reveal_um} µm fri springa "
-                    "efter måttolerans. Välj smalare eller formstabil lucka."
+                    f"efter måttoleranser. Mätosäkerheten är {self.clearance_uncertainty_um} µm. "
+                    "Välj smalare eller formstabil lucka."
                 )
 
     def require_clearance(self) -> None:
@@ -168,7 +188,8 @@ class DoorCycleTest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     leaf: StableKey
     tested_mass_g: Positive
-    achieved_opening_mdeg: Positive
+    # This profile measures a single inset door sweep from the closed position.
+    achieved_opening_mdeg: Annotated[int, Field(strict=True, gt=0, le=180_000)]
     # A real angle measurement always has an uncertainty.
     angle_uncertainty_mdeg: Positive
     minimum_clearance_um: Positive
@@ -215,6 +236,7 @@ class DoorServiceTest(BaseModel):
         for row in self.tested_openings:
             if (
                 row.tested_mass_g < leaves[row.leaf]
+                or row.achieved_opening_mdeg + row.angle_uncertainty_mdeg > 180_000
                 or row.achieved_opening_mdeg - row.angle_uncertainty_mdeg
                 < self.required_opening_mdeg
                 or row.minimum_clearance_um <= row.clearance_uncertainty_um
@@ -228,7 +250,7 @@ class DoorServiceTest(BaseModel):
 
 class BookcaseTestResults(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    schema_version: Literal["custombuild.bookcase-physical-results.v3"]
+    schema_version: Literal["custombuild.bookcase-physical-results.v4"]
     issuer: str = Field(min_length=1, max_length=128)
     report_reference: str = Field(min_length=1, max_length=160)
     tested_on: date
@@ -240,6 +262,10 @@ class BookcaseTestResults(BaseModel):
     door_service: DoorServiceTest | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    measured_assembly_mass_g: Positive = Field(
+        description="Unloaded assembled mass with all fittings, screws and finish."
+    )
+    assembly_mass_uncertainty_g: Positive
     joint_design_shear_capacity_n: Positive
     joint_withdrawal_demand_n: Positive
     joint_design_withdrawal_capacity_n: Positive
@@ -251,8 +277,17 @@ class BookcaseTestResults(BaseModel):
     completed_assembly_steps: tuple[Positive, ...]
 
     def require_capacity(self, limits: BookcaseTestLimits) -> None:
+        # Include finish, all screws and any other mass missing from the
+        # catalogue estimate. A light sample cannot lower the model's floor.
+        mass_upper_g = self.measured_assembly_mass_g + self.assembly_mass_uncertainty_g
+        measured_demand = (mass_upper_g * 981 + 99_999) // 100_000 + limits.total_shelf_payload_n
         checks = (
-            ("Fogskjuvning", self.joint_design_shear_capacity_n, limits.joint_shear_n, "N"),
+            (
+                "Fogskjuvning",
+                self.joint_design_shear_capacity_n,
+                max(limits.joint_shear_n, measured_demand),
+                "N",
+            ),
             (
                 "Fogutdrag",
                 self.joint_design_withdrawal_capacity_n,

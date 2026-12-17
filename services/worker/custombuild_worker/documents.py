@@ -1480,7 +1480,17 @@ def labels_pdf(
         canvas.setFont("Helvetica", 6.5)
         canvas.drawString(x + 8, y + label_height - 39, part.part_id)
         width, depth, height = _part_dimensions(part)
-        canvas.drawString(x + 8, y + label_height - 52, f"{width:g} × {depth:g} × {height:g} mm")
+        dimensions = f"{width:g} × {depth:g} × {height:g} mm"
+        if grain_axes is not None:
+            # Like the part drawing and cut list, use U/V in the broad face and T normal to it.
+            dim = part.finished_size
+            xyz = (dim.width_um, dim.depth_um, dim.height_um)
+            normal = {"left": 0, "right": 0, "front": 1, "back": 1, "top": 2, "bottom": 2}[
+                part.a_side.value
+            ]
+            u, v = (d for i, d in enumerate(xyz) if i != normal)
+            dimensions = f"U/V/T {um_to_mm(u)} / {um_to_mm(v)} / {um_to_mm(xyz[normal])} mm"
+        canvas.drawString(x + 8, y + label_height - 52, dimensions)
         canvas.drawString(
             x + 8,
             y + label_height - 65,
@@ -1494,6 +1504,14 @@ def labels_pdf(
                 x + 8,
                 y + label_height - 80,
                 f"Revision {design.spec.revision} · {grain_axes[part.part_id]}",
+            )
+            front = (
+                "U-min" if normal == 0 else "V-min" if normal == 2
+                else "A" if part.a_side.value == "front" else "B"
+            )
+            canvas.setFont("Helvetica", 6.5)
+            canvas.drawString(
+                x + 8, y + 7, f"Front {front} · A {part.a_side.value} · B {part.b_side.value}"
             )
         widget = qr.QrCodeWidget(_label_qr_payload(design.design_hash, part.part_id))
         bounds = widget.getBounds()

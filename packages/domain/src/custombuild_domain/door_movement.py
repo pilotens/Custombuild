@@ -32,8 +32,9 @@ class LeafClearance:
 
     @property
     def usable_reveal_um(self) -> int:
-        # The finished width may be 0.10 mm over nominal before any moisture change.
-        return self.free_reveal_um - TRIAL_EDGE_TOLERANCE_UM
+        # Reserve one contour tolerance each for leaf width and the closing edge
+        # of the opening. The installed reveal still needs a measured sweep test.
+        return self.free_reveal_um - 2 * TRIAL_EDGE_TOLERANCE_UM
 
     def clears(self, rise_permille: int) -> bool:
         return swelling_um(self.width_um, rise_permille) < self.usable_reveal_um

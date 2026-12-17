@@ -327,9 +327,18 @@ def part_drawings_pdf(
                     canvas,
                     MARGIN,
                     739,
-                    f"Råämne U/V: {um_to_mm(part.blank_width_um)} / "
-                    f"{um_to_mm(part.blank_height_um)} mm | "
-                    f"Material: {part.material_id}@{part.material_version}",
+                    (
+                        (
+                            "Minsta ämne med kapmån finns i bom/cut-list.csv"
+                            if workshop
+                            else "Kapmån saknas. Färdigmått får inte användas för inköp."
+                        )
+                        if isinstance(design, FurnitureResult)
+                        and design.shelving_result is not None
+                        else f"Råämne U/V: {um_to_mm(part.blank_width_um)} / "
+                        f"{um_to_mm(part.blank_height_um)} mm"
+                    )
+                    + f" | Material: {part.material_id}@{part.material_version}",
                     size=7.5,
                 )
                 grain_axis = {
@@ -357,7 +366,9 @@ def part_drawings_pdf(
                 )
                 if hinged_bookcase and sources[original.part_id].role == PartRole.CABINET_FRONT:
                     _text(
-                        canvas, MARGIN, 702,
+                        canvas,
+                        MARGIN,
+                        702,
                         f"J95: färdig bredd högst {um_to_mm(MAX_DOOR_WIDTH_UM)} mm, "
                         f"tjocklek vid kopp minst {um_to_mm(MIN_DOOR_THICKNESS_UM)} mm "
                         "inklusive mätosäkerhet. Grepphålet ska vara helt öppet.",

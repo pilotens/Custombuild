@@ -572,6 +572,8 @@ class FeatureDimensions(FrozenModel):
 
 # Trial assembly targets, all in micrometres. The edge and the supporting face
 # are independently gauged from their installed datums, not from a joint total.
+# Internal trial target, not a material strength value. Validate it on the cut sample.
+TRIAL_MIN_REAR_LAND_UM = 3_000
 TRIAL_EDGE_TOLERANCE_UM = 100
 TRIAL_FACE_TOLERANCE_UM = 100
 TRIAL_STOCK_TOLERANCE_UM = 100
@@ -1051,6 +1053,14 @@ class DesignResult(FrozenModel):
         )
 
     @property
+    def estimated_fitting_mass_g(self) -> int:
+        from .cabinet_doors import HINGE_AND_PLATE_MASS_G
+
+        p = self.spec.parameters
+        mass = len(self.trial_angles) * TRIAL_ANGLE_SET_MASS_G
+        return mass + (2 * p.base_cabinet_count * HINGE_AND_PLATE_MASS_G if p.door_hinge else 0)
+
+    @property
     def minimum_retention_shear_load_n(self) -> int:
         """Conservative gravity envelope for the shared carcass contract.
 
@@ -1059,9 +1069,9 @@ class DesignResult(FrozenModel):
         payloads. Never infer equal sharing between joints or omit self weight.
         This bound is intentionally stricter than the local shelf support screen.
         """
-        mass_g = self.total_weight_g + len(self.trial_angles) * TRIAL_ANGLE_SET_MASS_G
-        own_weight_n = (mass_g * 981 + 99_999) // 100_000
+        mass_g = self.total_weight_g + self.estimated_fitting_mass_g
         p = self.spec.parameters
+        own_weight_n = (mass_g * 981 + 99_999) // 100_000
         return own_weight_n + p.shelf_count * p.shelf_load_n
 
     @model_validator(mode="after")
