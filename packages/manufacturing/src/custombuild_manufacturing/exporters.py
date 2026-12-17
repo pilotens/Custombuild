@@ -37,6 +37,12 @@ PART_DRAWING_CONTRACT_VERSION = "custombuild.part-drawing.v2"
 PART_DRAWING_COORDINATE_SYSTEM = "LOCAL_UV_MM_V_UP_NOT_MIRRORED"
 
 
+def machining_layer(operation: str, feature: ManufacturingFeature) -> str:
+    """Bookcase DXF contract. Z is positive depth from the named face in mm."""
+    suffix = "THRU" if feature.through else f"Z{um_to_mm(feature.depth_um)}MM"
+    return f"{operation}_{suffix}"
+
+
 def dxf_for_part(
     part: PartSpec, side: Side, *, order_identity: dict[str, object] | None = None
 ) -> bytes:
@@ -53,6 +59,15 @@ def dxf_for_part(
     outline_feature, outline_bounds = _outline_for_side(part, side_features)
     drawing_extents = _drawing_geometry_extents(part, side)
     layers = (*DXF_LAYERS, "REFERENCE") if part.metadata.get("auxiliary_view") else DXF_LAYERS
+    depth_layers: set[str] = set()
+
+    def layer_for(name: str, cut: ManufacturingFeature) -> str:
+        if order_identity is None:
+            return name
+        label = machining_layer(name, cut)
+        depth_layers.add(label)
+        return label
+
     entities: list[str] = []
     if outline_feature is not None:
         entities.extend(("999", f"FEATURE:{_dxf_text(outline_feature.feature_id)}"))
@@ -87,11 +102,15 @@ def dxf_for_part(
         )
         if feature.kind in {FeatureKind.DRILL, FeatureKind.DRILL_PATTERN}:
             for point in feature.points():
-                entities.extend(_dxf_circle("DRILL", point.x_um * 2, point.y_um * 2,
-                                            feature.diameter_um or 0, half=True))
+                entities.extend(
+                    _dxf_circle(
+                        layer_for("DRILL", feature), point.x_um * 2, point.y_um * 2,
+                        feature.diameter_um or 0, half=True,
+                    )
+                )
         elif feature.kind in {FeatureKind.GROOVE, FeatureKind.RABBET}:
             bounds = feature.bounds()
-            layer = "RABBET" if feature.kind == FeatureKind.RABBET else "GROOVE"
+            layer = layer_for("RABBET" if feature.kind == FeatureKind.RABBET else "GROOVE", feature)
             entities.extend(
                 _dxf_rectangle(layer, bounds.x_um, bounds.y_um, bounds.width_um, bounds.height_um)
             )
@@ -99,7 +118,7 @@ def dxf_for_part(
                 assert feature.corner_relief_radius_um is not None
                 entities.extend(
                     _dxf_circle(
-                        layer,
+                        layer_for("RELIEF", feature) if order_identity is not None else layer,
                         relief_x_um,
                         relief_y_um,
                         feature.corner_relief_radius_um,
@@ -204,9 +223,9 @@ def dxf_for_part(
         "100",
         "AcDbSymbolTable",
         "70",
-        str(len(layers)),
+        str(len(layers) + len(depth_layers)),
     ]
-    for index, layer in enumerate(layers, start=1):
+    for index, layer in enumerate((*layers, *sorted(depth_layers)), start=1):
         tokens.extend(
             (
                 "0",

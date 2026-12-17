@@ -111,12 +111,14 @@ def _install_test_profile(tmp_path, monkeypatch, workspace):
         scope_sha256=qualifications.bookcase_scope(workspace),
         evidence=docs,
         physical_results=dict(
-            schema_version="custombuild.bookcase-physical-results.v3",
+            schema_version="custombuild.bookcase-physical-results.v4",
             carcass_lot=measured_lot(workspace.design.material),
             back_lot=measured_lot(workspace.design.back_material),
             issuer="Test fixture only",
             report_reference="Synthetic physical case A",
             tested_on=(now - timedelta(days=3)).date().isoformat(),
+            measured_assembly_mass_g=model.shelving_result.total_weight_g,
+            assembly_mass_uncertainty_g=10,
             joint_design_shear_capacity_n=limits.joint_shear_n,
             joint_withdrawal_demand_n=100,
             joint_design_withdrawal_capacity_n=100,
@@ -504,7 +506,7 @@ def test_normal_workshop_job_stops_bad_geometry_before_storage(tmp_path, monkeyp
             return previous_drawings[f"parts/{part.part_id}/{side.value}.dxf"]
         data = original(part, side, order_identity=order_identity)
         if fault == "shifted-pilot" and not changed:
-            pattern = rb"(8\nDRILL\n100\nAcDbCircle\n10\n)([0-9.]+)\n"
+            pattern = rb"(8\nDRILL_Z12\.5MM\n100\nAcDbCircle\n10\n)([0-9.]+)\n"
 
             def move(match):
                 changed.append(part.part_id)
@@ -696,6 +698,9 @@ def test_exact_profile_releases_current_revision_and_revocation_closes_direct_ap
     ("key", "value", "reason"),
     [
         ("joint_design_shear_capacity_n", 1, "Fogskjuvning"),
+        ("measured_assembly_mass_g", 500_000, "Fogskjuvning"),
+        ("assembly_mass_uncertainty_g", 500_000, "Fogskjuvning"),
+        ("assembly_mass_uncertainty_g", 0, "mätresultat"),
         ("joint_design_withdrawal_capacity_n", 99, "Fogutdrag"),
         ("verified_row_payload_n", 49, "brukslast"),
         ("deflection_uncertainty_um", 101, "Nedböjning"),
@@ -836,6 +841,8 @@ def test_combined_cabinet_needs_door_trials_for_every_opening_and_rechecks_downl
             assert cut and all(
                 float(row["minimum_blank_width_mm"]) == float(row["finished_width_mm"]) + 10
                 and float(row["minimum_blank_height_mm"]) == float(row["finished_height_mm"]) + 10
+                and row["raw_width_mm"] == row["minimum_blank_width_mm"]
+                and row["raw_height_mm"] == row["minimum_blank_height_mm"]
                 and row["blank_status"] == "MINSTA_AMNE_INKL_KAPMAN"
                 for row in cut
             )

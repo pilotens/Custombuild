@@ -140,6 +140,8 @@ def shelving_trial_protocol(
             "N i skjuvning. Detta är ett jämförelsevärde för verifierad brukskapacitet, inte en "
             "instruktion att lägga denna provkraft på en osäkrad möbel. Specificera provfixtur, "
             "utdragsfall, säkerhetsfaktor och tillåten deformation före mekaniskt prov.",
+            "Väg hela den tomma provmöbeln med beslag, skruv och ytbehandling. Ange massan och "
+            "mätosäkerheten i gram. Om provets övre massgräns ger högre skjuvkrav gäller det.",
             "6. Kontrollera sidostabilitet, tipprisk, golvstöd och infästning i den faktiska "
             "väggen. Dokumentera lastkombination, infästning, underlag och acceptansvillkor.",
             "",
@@ -169,6 +171,8 @@ def shelving_trial_protocol(
                 "Det gäller delarna på sina monteringsdatum. Den lösa plywoodryggen kan sedan "
                 "ligga mot en spårbotten. För den åt båda håll och kontrollera minsta kvarvarande "
                 "instick i motsatt spår enligt minimum_floating_capture_um. "
+                "Mät båda kanterna mellan hörnavlastning och ryggspår. Kontrollera "
+                "minimum_rear_land_um efter mätosäkerhet och kassera spruckna kanter. "
                 "Upprepa vid avtalad bruksfukt. "
                 "Uppmätt lokal tjocklek ska ligga inom ±0,10 mm av modellens tjocklek. "
                 "Nominellt 0,50 mm totalt breddspel lämnar minst 0,35 mm under dessa provmål. "

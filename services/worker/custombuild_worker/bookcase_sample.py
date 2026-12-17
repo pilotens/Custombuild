@@ -26,6 +26,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
+from .bookcase_machining import MACHINING_NOTE, MACHINING_PATH
 from .cabinet_delivery import DOOR_TRIAL_CSV
 from .documents import label_grain, labels_pdf
 from .part_drawings import part_drawings_pdf
@@ -151,6 +152,14 @@ def _measurement_sheet(
                 "mm",
                 um_to_mm(fit["minimum_front_stop_gap_um"]),
             )
+        if fit["minimum_rear_land_um"] is not None:
+            for corner in ("nedre", "övre"):
+                row(
+                    ref,
+                    f"Trä mellan {corner} hörnavlastning och ryggspår utan flisor",
+                    "mm",
+                    um_to_mm(fit["minimum_rear_land_um"]),
+                )
         if fit["minimum_floating_capture_um"] is not None:
             row(
                 ref,
@@ -245,6 +254,7 @@ def bay_sample(result: FurnitureResult, files: dict[str, bytes]) -> bytes:
         "etiketter.pdf": labels_pdf(
             result, part_ids=ids, grain_axes=label_grain(adapt_design_result(result).parts)
         ),
+        "bearbetningar.csv": _selected_rows(files[MACHINING_PATH], "part_id", ids),
         "kaplista.csv": _selected_rows(files["bom/cut-list.csv"], "part_id", ids),
         "placering.csv": _selected_rows(files["assembly/parts.csv"], "part_id", ids),
         "kontrollmatt.csv": _selected_rows(
@@ -281,6 +291,9 @@ def bay_sample(result: FurnitureResult, files: dict[str, bytes]) -> bytes:
         f"Kaplista och A/B-DXF omfattar {len(ids)} trädelar från ordern. Alla längder "
         "i ritningarna är i mm. "
         "Öppna ritningar.pdf och design/fack.step. placering.csv anger monteringslägen i µm.\n\n"
+        f"{MACHINING_NOTE}\n"
+        "Mät båda kanterna mellan hörnavlastning och ryggspår efter ytbehandling. "
+        "Avbryt vid flisor, sprickor eller underskriden gräns.\n\n"
         f"Material enligt kaplistan: {mm(stock)} mm massiv valnöt och "
         f"rygg av {resolve_material(result.spec.back_material).name}, "
         f"verklig måltjocklek {mm(back.actual_thickness_um)} mm. "
@@ -331,7 +344,7 @@ def bay_sample(result: FurnitureResult, files: dict[str, bytes]) -> bytes:
     output["manifest.json"] = _json(
         {
             **identity,
-            "schema_version": "custombuild.bay-sample.v1",
+            "schema_version": "custombuild.bay-sample.v2",
             "bay": bay + 1,
             "bay_count": len(mounts),
             "clear_width_um": clear,

@@ -151,8 +151,39 @@ def test_saved_cabinet_revision_download_and_direct_production_gate(monkeypatch,
             ) == ["688.334"]
             assert len(kit_rows("vinkelprov.csv")) == 4
             assert len(kit_rows("luckprov.csv")) == 1
+            corners = list(
+                csv.DictReader(io.StringIO(files["inspection/sparkanter.csv"].decode("utf-8-sig")))
+            )
+            assert len(corners) == 120
+            assert len({(r["spår_id"], r["hörn"]) for r in corners}) == 120
+            assert {r["minsta_kant_mm"] for r in corners} == {"3.95", "4.2"}
+            assert all(not row["resultat"] and not row["uppmätt_mm"] for row in corners)
+            plan = list(
+                csv.DictReader(
+                    io.StringIO(files["inspection/kontrollplan.csv"].decode("utf-8-sig"))
+                )
+            )
+            assert len([r for r in plan if "full längd" in r["villkor"]]) == 2
+            assert all(
+                r["design_hash"] == manifest["design_hash"] and not r["resultat"] for r in plan
+            )
             survey = kit_rows("provmatning.csv")
-            assert len(survey) == 17 and not any(r["uppmatt"] or r["resultat"] for r in survey)
+            assert len(survey) == 21 and not any(r["uppmatt"] or r["resultat"] for r in survey)
+            lands = [r for r in survey if "hörnavlastning" in r["kontroll"]]
+            assert len(lands) == 4 and {r["nedre_grans"] for r in lands} == {"3.95"}
+            operations = list(
+                csv.DictReader(
+                    io.StringIO(files["manufacturing/bearbetningar.csv"].decode("utf-8-sig"))
+                )
+            )
+            assert kit_rows("bearbetningar.csv") == [r for r in operations if r["part_id"] in ids]
+            assert len(operations) == len({row["feature_id"] for row in operations}) == 387
+            assert sum(int(row["relief_count"]) for row in operations) == 200
+            assert len({r["part_id"] for r in operations if r["both_sides"] == "JA"}) == 11
+            assert (
+                sum(any(float(r[k]) > 0 for k in r if k.startswith("utstick_")) for r in operations)
+                == 105
+            )
             assert sum(r["nedre_grans"] == "18" and r["ovre_grans"] == "18.1" for r in survey) == 2
             assert len(json.loads(kit.read("sparpassning.json"))["joints"]) == 4
             assert len(PdfReader(io.BytesIO(kit.read("Provprotokoll.pdf"))).pages) == 1
@@ -287,6 +318,17 @@ def test_saved_cabinet_revision_download_and_direct_production_gate(monkeypatch,
         front = next(p for p in result.parts if p.semantic_key == "cabinet-front-0")
         path = f"parts/{front.part_id}/B.dxf"
         good = files[path]
+        # Swapping layers must fail even with correct circles and descriptive metadata.
+        files[path] = good.replace(b"\n8\nDRILL_Z15MM\n", b"\n8\nDRILL_Z12.5MM\n", 1)
+        with pytest.raises(ValueError, match="DXF-geometrin"):
+            verify_cabinet_delivery(result, files)
+        files[path] = good
+        sheet = "manufacturing/bearbetningar.csv"
+        original_sheet = files[sheet]
+        files[sheet] = original_sheet.replace(b"DRILL_Z15MM", b"DRILL_Z12.5MM", 1)
+        with pytest.raises(ValueError, match="Bearbetningslistan"):
+            verify_panel_documents(result, files)
+        files[sheet] = original_sheet
         # Mutate an actual CIRCLE coordinate without changing its descriptive metadata.
         lines = good.decode().splitlines()
         for index in range(0, len(lines) - 6, 2):

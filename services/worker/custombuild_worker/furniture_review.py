@@ -33,6 +33,8 @@ from custombuild_manufacturing.quality import (
     manufacturing_intent_json_schema,
 )
 
+from .bookcase_controls import inspection_records
+from .bookcase_machining import MACHINING_NOTE, MACHINING_PATH, machining_sheet
 from .documents import assembly_manual_pdf, label_grain, labels_pdf
 from .furniture_assembly import assembly_documents
 from .part_drawings import part_drawings_pdf
@@ -164,6 +166,7 @@ def build_furniture_review(
                     "joints": [asdict(f) for f in trial_groove_fits(result.parts, result.joints)],
                 }
             )
+            files.update(inspection_records(result, files["inspection/groove-fits.json"]))
             files["assembly/trial-angles.json"] = _json(
                 {
                     "design_hash": result.design_hash,
@@ -184,6 +187,7 @@ def build_furniture_review(
         from .bookcase_readback import order_identity, verify_bookcase_delivery
 
         identity = order_identity(result)
+        files[MACHINING_PATH] = machining_sheet(result, files[MANUFACTURING_INTENT_PATH])
     sources = {p.part_id: p for p in result.parts}
     for original in adapted.parts:
         for view in drawing_faces(sources[original.part_id], original):
@@ -218,8 +222,8 @@ def build_furniture_review(
             "\nBOKHYLLA – börja med documents/assembly.pdf för numrerade steg och del-ID.\n"
             "manufacturing/manufacturing-intent.json anger bearbetningar med sida, datum, "
             "speldimension och tolerans. Maskinval krävs inte för detta underlag.\n"
-            "Råmått i bom/cut-list.csv är lika med färdigmått tills verkstaden har angett "
-            "kapmån. Köp inte ämnen efter färdigmåttet.\n"
+            "Inköpsmåtten i bom/cut-list.csv är tomma tills verkstaden har angett kapmån. "
+            "Geometrins råmått saknar kapmån. Köp inte ämnen efter färdigmåttet.\n"
             "Skriv ut labels/part-labels.pdf och märk varje del. Samma del-ID kan ha andra "
             "mått i en annan revision, så jämför alltid revision och designhash.\n"
         ).encode()
@@ -305,6 +309,20 @@ def build_furniture_review(
             "manufacturing/workshop-handoff.json",
         ):
             del files[name]
+    if identity:
+        files["README.txt"] += ("\nmanufacturing/\n" + MACHINING_NOTE).encode()
+    if result.trial_angles:
+        files["README.txt"] += (
+            "\nFölj inspection/kontrollplan.csv från offert till leverans. "
+            "Tomma kontrollfält är öppna. Ange ansvarig och underlag för varje beslut. "
+            "Ett ifyllt protokoll kan inte frisläppa en order i appen.\n"
+        ).encode()
+        if "inspection/sparkanter.csv" in files:
+            files["README.txt"] += (
+                "Mät varje markerat hörn enligt inspection/sparkanter.csv. "
+                "Mätvärde minus mätosäkerhet ska nå radens minsta mått. "
+                "Avbryt vid sprickor eller flisor.\n"
+            ).encode()
     manifest = {
         "schema_version": furniture_review_schema(workspace.design.intent.family),
         "engine_version": result.engine_version,

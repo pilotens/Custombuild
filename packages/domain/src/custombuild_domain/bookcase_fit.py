@@ -9,6 +9,7 @@ from .models import (
     TRIAL_FACE_TOLERANCE_UM,
     TRIAL_FRONT_STOP_CLEARANCE_UM,
     TRIAL_GROOVE_BOTTOM_CLEARANCE_UM,
+    TRIAL_MIN_REAR_LAND_UM,
     Joint,
     ManufacturingFeature,
     PartInstance,
@@ -43,6 +44,7 @@ class GrooveFit:
     maximum_bottom_gap_um: int
     minimum_floating_capture_um: int | None = None
     minimum_front_stop_gap_um: int | None = None
+    minimum_rear_land_um: int | None = None
 
 
 def _physical_face(p: PartInstance, face: FaceName) -> FaceName:
@@ -108,6 +110,17 @@ def trial_groove_fits(
         raise ValueError("Provdelarna kräver angiven kontur- och tjocklekstolerans.")
     bores = {f.feature_id: f for p in parts for f in p.features}
     webs = {fid: web for p in parts for fid, web in _remaining_web(p).items()}
+    # Associate cuts via their actual host, physical face and mating part.
+    # Top and bottom grooves cross intentionally and do not enter this check.
+    back_slots: dict[tuple[str, FaceName], list[ManufacturingFeature]] = defaultdict(list)
+    for joint in joints:
+        if joint.joint_type == JointType.DADO:
+            cut, inserted = joint.members
+            owner = by_id[cut.part_id]
+            if by_id[inserted.part_id].role == PartRole.BACK:
+                for fid in cut.feature_ids:
+                    slot = bores[fid]
+                    back_slots[owner.part_id, _physical_face(owner, slot.face)].append(slot)
     fits: list[GrooveFit] = []
     floating_pairs: dict[tuple[str, int], list[int]] = defaultdict(list)
     end_budget = TRIAL_EDGE_TOLERANCE_UM + TRIAL_FACE_TOLERANCE_UM
@@ -158,6 +171,19 @@ def trial_groove_fits(
                 )
         elif f.front_stop_clearance_um:
             raise ValueError("Stoppmån i Y kräver en hylla eller avdelare som skjuts in framifrån.")
+        rear_land = None
+        if mate.role == PartRole.SHELF:
+            slots = back_slots[host.part_id, face]
+            if axis != 0 or len(slots) != 1 or not f.dimensions.radius_um:
+                raise ValueError("Hyllans hörnavlastning kräver ett enda ryggspår på samma sida.")
+            # Worst-case end of R relief (origin, length, radius) against
+            # nearest edge of the continuous back slot (origin).
+            rear_land = slots[0].origin.y_um - slots[0].tolerance_um - _footprint(f, face)[2]
+            if rear_land < TRIAL_MIN_REAR_LAND_UM:
+                raise ValueError(
+                    f"{host.semantic_key}/{mate.semantic_key}: endast {rear_land} µm mellan "
+                    f"hörnavlastning och ryggspår. Provgränsen är {TRIAL_MIN_REAR_LAND_UM} µm."
+                )
         slot_width = spans.get(normal_to_mate) or 0
         transverse_gap = slot_width - mate.actual_thickness_um
         width_clearance = transverse_gap - f.tolerance_um - mate.stock_tolerance_um
@@ -197,6 +223,7 @@ def trial_groove_fits(
                 minimum_remaining_web_um=webs[f.feature_id],
                 maximum_bottom_gap_um=gap + end_budget + f.tolerance_um,
                 minimum_front_stop_gap_um=stop_gap,
+                minimum_rear_land_um=rear_land,
             )
         )
     # An inset plywood field can settle against either groove bottom. The edge

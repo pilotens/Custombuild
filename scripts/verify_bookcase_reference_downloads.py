@@ -31,13 +31,13 @@ FACE_AXES = {
 }
 
 
-def reference_parts(width, height):
+def reference_parts(width, height, depth):
     """Derive all 57 stock envelopes and placements from reference dimensions."""
     parts = {
-        "left-side": ((0, 0, 0), (18, 260, height)),
-        "right-side": ((width - 18, 0, 0), (18, 260, height)),
-        "bottom": ((12, 0, 0), (width - 24, 260, 18)),
-        "top": ((12, 0, height - 18), (width - 24, 260, 18)),
+        "left-side": ((0, 0, 0), (18, depth, height)),
+        "right-side": ((width - 18, 0, 0), (18, depth, height)),
+        "bottom": ((12, 0, 0), (width - 24, depth, 18)),
+        "top": ((12, 0, height - 18), (width - 24, depth, 18)),
     }
     # Six bays share the available width after seven 18 mm uprights.
     # Remainder micrometres are distributed left to right.
@@ -47,19 +47,19 @@ def reference_parts(width, height):
         opening = (quotient + (bay < remainder)) / 1000
         right = left + opening
         if bay < 5:
-            parts[f"divider-{bay}"] = ((right, 0, 12), (18, 248, height - 24))
+            parts[f"divider-{bay}"] = ((right, 0, 12), (18, depth - 12, height - 24))
         # Keep 0.05 mm from each intermediate divider datum on a floating back.
         inset_left = 0.05 if bay else 0
         inset_right = 0.05 if bay < 5 else 0
         parts[f"back-b{bay}"] = (
-            (left - 6 + inset_left, 242, 12),
+            (left - 6 + inset_left, depth - 18, 12),
             (opening + 12 - inset_left - inset_right, 6, height - 24),
         )
         for row in range(7):
             shelf_z = (row + 1) * (height - 18) / 8
             parts[f"shelf-r{row}-b{bay}"] = (
                 (left - 6, 0, shelf_z),
-                (opening + 12, 237.65, 18),
+                (opening + 12, depth - 26, 18),
             )
         left = right + 18
     return parts
@@ -96,8 +96,10 @@ def inspect_face(archive, panel, solid, face, label, pair_by_id, counts, design_
     dxf_bytes = archive.read(f"parts/{part_id}/{label}.dxf")
     drawing = ezdxf.read(StringIO(dxf_bytes.decode()))
     assert drawing.units == 4 and design_hash.encode() in dxf_bytes, (part_id, label)
-    circles = [e for e in drawing.modelspace().query("CIRCLE") if e.dxf.layer == "DRILL"]
-    grooves = [e for e in drawing.modelspace().query("LWPOLYLINE") if e.dxf.layer == "GROOVE"]
+    circles = [e for e in drawing.modelspace().query("CIRCLE") if e.dxf.layer == "DRILL_Z12.5MM"]
+    grooves = [
+        e for e in drawing.modelspace().query("LWPOLYLINE") if e.dxf.layer.startswith("GROOVE_Z")
+    ]
     side_names = {"a": panel["a_side"], "b": panel["b_side"]}
     features = [f for f in panel["features"] if side_names.get(f["face"], f["face"]) == face]
     assert len(circles) == sum(f["kind"] == "drill" for f in features)
@@ -141,6 +143,7 @@ def inspect_face(archive, panel, solid, face, label, pair_by_id, counts, design_
         polygon = [(u, v), (u + width, v), (u + width, v + length), (u, v + length)]
         assert any(
             e.closed
+            and e.dxf.layer == f"GROOVE_Z{depth:g}MM"
             and [(round(x, 6), round(y, 6)) for x, y in e.get_points("xy")]
             == [(round(x, 6), round(y, 6)) for x, y in polygon]
             for e in grooves
@@ -172,7 +175,7 @@ def inspect_files(path, revision):
         manifest = document("manifest.json")
         design_hash = manifest["design_hash"]
         assert order["revision"] == manifest["revision"] == revision
-        assert manifest["schema_version"] == "custombuild.shelving-workshop-review.v26"
+        assert manifest["schema_version"] == "custombuild.shelving-workshop-review.v27"
         assert manifest["production_qualified"] is False
         intent = order["intent"]
         assert (
@@ -191,7 +194,7 @@ def inspect_files(path, revision):
             90000,
             20000,
         )
-        margins = [-6000, -6000, 0] if revision == 1 else [4000, 4000, 0]
+        margins = [-6000, -6000, 0] if revision == 1 else [4000, 4000, 4000]
         assert [w["margin_um"] for w in site["walls"]] == margins
         assert [w["measured_margin_um"] for w in site["walls"]] == [None] * 3
         assert [w["measured_distance_um"] for w in site["walls"]] == [None] * 3
@@ -208,7 +211,7 @@ def inspect_files(path, revision):
         physical = document("inspection/kvalificeringsprov.json")
         assert physical["type_test_results"] is None and physical["design_hash"] == design_hash
         limits = physical["order_requirements"]
-        assert limits["joint_shear_n"] == (10784 if revision == 1 else 10720)
+        assert limits["joint_shear_n"] == (10772 if revision == 1 else 10685)
         assert limits["row_payload_n"] == (1265 if revision == 1 else 1259)
         assert (
             limits["maximum_shelf_deflection_um"] == 3000
@@ -218,7 +221,9 @@ def inspect_files(path, revision):
         timber = read_step(archive, root, "model.step")
         mounted = read_step(archive, root, "with-mounted-angles.step")
         assert len(timber.toCompound().Solids()) == 57 and len(mounted.toCompound().Solids()) == 155
-        reference = reference_parts(4300, 2540) if revision == 1 else reference_parts(4280, 2500)
+        reference = (
+            reference_parts(4300, 2540, 260) if revision == 1 else reference_parts(4280, 2500, 256)
+        )
         panels = {p["semantic_key"]: p for p in document("design/resolved.json")["parts"]}
         assert panels.keys() == reference.keys()
         ids = {p["part_id"] for p in panels.values()}

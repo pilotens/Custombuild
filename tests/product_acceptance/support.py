@@ -43,7 +43,7 @@ def micrometres(mm):
     return Decimal(str(mm)) * 1000
 
 
-def verify_cut(row, part):
+def verify_cut(row, part, *, review_geometry=None):
     # The broad face fixes the shop U/V order. A swapped axis can change grain
     # or put a machining operation on the wrong edge even if the rectangle fits.
     normal = {"left": "x", "right": "x", "front": "y", "back": "y", "top": "z", "bottom": "z"}[
@@ -51,9 +51,23 @@ def verify_cut(row, part):
     ]
     keys = {"x": "width_um", "y": "depth_um", "z": "height_um"}
     u, v = [axis for axis in "xyz" if axis != normal]
-    for csv_prefix, size in (("finished", "finished_size"), ("raw", "raw_size")):
-        assert micrometres(row[csv_prefix + "_width_mm"]) == part[size][keys[u]]
-        assert micrometres(row[csv_prefix + "_height_mm"]) == part[size][keys[v]]
+    assert micrometres(row["finished_width_mm"]) == part["finished_size"][keys[u]]
+    assert micrometres(row["finished_height_mm"]) == part["finished_size"][keys[v]]
+    if review_geometry is None:
+        assert micrometres(row["raw_width_mm"]) == part["raw_size"][keys[u]]
+        assert micrometres(row["raw_height_mm"]) == part["raw_size"][keys[v]]
+    else:
+        # The unqualified bookcase preserves the CAD geometry in the intent
+        # only. All purchasing dimensions must stay blank until trim is known.
+        assert row["blank_status"] == "KAPMAN_EJ_ANGIVEN"
+        assert row["raw_width_mm"] == row["raw_height_mm"] == ""
+        assert row["minimum_blank_width_mm"] == row["minimum_blank_height_mm"] == ""
+        assert row["trim_allowance_per_edge_mm"] == ""
+        assert review_geometry == {
+            "u": part["raw_size"][keys[u]],
+            "v": part["raw_size"][keys[v]],
+            "thickness": part["raw_size"][keys[normal]],
+        }
     assert micrometres(row["thickness_mm"]) == part["finished_size"][keys[normal]]
     assert row["material_id"] == part["material_id"]
     assert row["material_version"] == part["material_version"]

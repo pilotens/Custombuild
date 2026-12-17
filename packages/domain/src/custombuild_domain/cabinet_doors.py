@@ -21,6 +21,8 @@ CATALOGUE_OPENING_MDEG = 93_000
 PROFILE = "J95-inset-walnut-v1"
 HINGE = "J95-C24/0T-NI"
 PLATE = "J95-P6T-NI"
+# Sugatsune 201B pp. 286–287, these exact nickel parts. Excludes fasteners.
+HINGE_AND_PLATE_MASS_G = 160 + 94
 SCREW = "SPAX YELLOX 5x16 countersunk full thread"
 CATALOGUE = "https://www.sugatsune.com/content/site-assets/201B_PDF/286_287.pdf"
 

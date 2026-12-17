@@ -9,7 +9,7 @@ from .furniture import FurnitureDesign, ShelvingIntent
 from .furniture_engine import build_furniture
 from .models import DesignResult, FrozenModel
 
-DIMENSION_REVIEW_VERSION = "furniture-dimensions-1.6.0"
+DIMENSION_REVIEW_VERSION = "furniture-dimensions-1.7.0"
 
 
 class EqualBayLayout(FrozenModel):
