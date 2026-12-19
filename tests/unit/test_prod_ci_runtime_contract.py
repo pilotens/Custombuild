@@ -186,9 +186,9 @@ def test_postgres_requires_patched_gosu_in_final_filesystem_and_live_runtime() -
     assert "gosu postgres sh -ec" in recipe
     assert "FROM scratch" in recipe and "COPY --from=prepared / /" in recipe
     assert "exec -T postgres /usr/local/bin/gosu --version" in workflow
-    assert "1.19 (go1.26.11 on linux/" in workflow
-    assert 'sbom-postgres.spdx.json" stdlib go1.26.11' in workflow
-    assert ("stdlib", "go1.26.11") in REQUIRED_NATIVE_PACKAGES["postgres"]
+    assert "1.19 (go1.26.12 on linux/" in workflow
+    assert 'sbom-postgres.spdx.json" stdlib go1.26.12' in workflow
+    assert ("stdlib", "go1.26.12") in REQUIRED_NATIVE_PACKAGES["postgres"]
 
 
 def test_prod_ci_pins_every_scan_to_the_reviewed_grype_toolchain() -> None:

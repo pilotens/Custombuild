@@ -237,13 +237,13 @@ jobs:
           grpc_version="$(docker image inspect "$image" --format '{{ index .Config.Labels "io.custombuild.go-grpc.version" }}')"
           image_id="$(docker image inspect "$image" --format '{{.Id}}')"
           test "$source_sha256" = "800a91693e2a4e974ef0e2a157b6a04eff9f4df507303b1cff31b0601081fc30"
-          test "$security_overrides_sha256" = "a6738e72cd1a9d3b739d191979a2283d015c20220b973fe75affba343b89b57b"
-          test "$go_version" = "1.26.11"
+          test "$security_overrides_sha256" = "4c54bdbb74c79145d337dfccf9a453d9bbcdf81c23ccf180caca9b3e6f2dbb00"
+          test "$go_version" = "1.26.12"
           test "$apache_thrift_version" = "0.25.0"
           test "$etcd_client_pkg_version" = "3.7.1"
-          test "$x_crypto_version" = "0.58.0"
+          test "$x_crypto_version" = "0.60.0"
           test "$x_image_version" = "0.45.0"
-          test "$x_text_version" = "0.43.0"
+          test "$x_text_version" = "0.44.0"
           test "$grpc_version" = "v1.85.0-dev.0.20260825072537-93e31b48545e"
           jq -n \
             --arg schema_version "custombuild.seaweedfs-release.v2" \

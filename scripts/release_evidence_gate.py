@@ -107,7 +107,7 @@ REQUIRED_NATIVE_PACKAGES = {
     "postgres": frozenset(
         {
             ("zlib", "1.4-r0"),
-            ("stdlib", "go1.26.11"),
+            ("stdlib", "go1.26.12"),
             ("libxslt", "1.1.43-r4"),
             ("krb5-libs", "1.22.4-r0"),
         }

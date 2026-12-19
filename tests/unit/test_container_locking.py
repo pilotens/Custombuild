@@ -496,21 +496,21 @@ def test_seaweedfs_runtime_is_source_verified_and_shell_free() -> None:
     workflow = Path(".github/workflows/supply-chain.yml").read_text(encoding="utf-8")
 
     assert (
-        "golang:1.26.11-alpine3.24@sha256:"
-        "ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab"
+        "golang:1.26.12-alpine3.24@sha256:"
+        "331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef"
     ) in dockerfile
     assert "ENV GOTOOLCHAIN=local" in dockerfile
     assert (
         "ADD --checksum=sha256:800a91693e2a4e974ef0e2a157b6a04eff9f4df507303b1cff31b0601081fc30"
     ) in dockerfile
     overrides_sha256 = hashlib.sha256(overrides).hexdigest()
-    assert overrides_sha256 == "a6738e72cd1a9d3b739d191979a2283d015c20220b973fe75affba343b89b57b"
+    assert overrides_sha256 == "4c54bdbb74c79145d337dfccf9a453d9bbcdf81c23ccf180caca9b3e6f2dbb00"
     assert f"ARG SEAWEEDFS_SECURITY_OVERRIDES_SHA256={overrides_sha256}" in dockerfile
     assert "github.com/apache/thrift@v0.25.0" in dockerfile
     assert "go.etcd.io/etcd/client/pkg/v3@v3.7.1" in dockerfile
-    assert "golang.org/x/crypto@v0.58.0" in dockerfile
+    assert "golang.org/x/crypto@v0.60.0" in dockerfile
     assert "golang.org/x/image@v0.45.0" in dockerfile
-    assert "golang.org/x/text@v0.43.0" in dockerfile
+    assert "golang.org/x/text@v0.44.0" in dockerfile
     assert "google.golang.org/grpc@v1.85.0-dev.0.20260825072537-93e31b48545e" in dockerfile
     assert "go mod edit -dropreplace=github.com/apache/thrift" in dockerfile
     assert 'go.etcd.io/etcd/client/pkg/v3)" = "v3.7.1"' in dockerfile
@@ -529,12 +529,12 @@ def test_seaweedfs_runtime_is_source_verified_and_shell_free() -> None:
         f"{runtime_tmp}:size=64m,mode=1777" in compose_config["services"]["object-storage"]["tmpfs"]
     )
     for expected in (
-        'test "$go_version" = "1.26.11"',
+        'test "$go_version" = "1.26.12"',
         'test "$apache_thrift_version" = "0.25.0"',
         'test "$etcd_client_pkg_version" = "3.7.1"',
-        'test "$x_crypto_version" = "0.58.0"',
+        'test "$x_crypto_version" = "0.60.0"',
         'test "$x_image_version" = "0.45.0"',
-        'test "$x_text_version" = "0.43.0"',
+        'test "$x_text_version" = "0.44.0"',
         'test "$grpc_version" = "v1.85.0-dev.0.20260825072537-93e31b48545e"',
         f'test "$security_overrides_sha256" = "{overrides_sha256}"',
         "custombuild.seaweedfs-release.v2",

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Build the original privilege-drop helper with a patched, pinned Go toolchain.
-FROM golang:1.26.11-alpine3.24@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS gosu-builder
+FROM golang:1.26.12-alpine3.24@sha256:331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef AS gosu-builder
 ENV GOTOOLCHAIN=local CGO_ENABLED=0 GOSUMDB=sum.golang.org
 WORKDIR /src
 ADD --checksum=sha256:cd9719b775dbfedae53923c9b0dc792b66d42c51e0b36652ed6f747fbadc0164 https://codeload.github.com/tianon/gosu/tar.gz/refs/tags/1.19 /tmp/gosu-1.19.tar.gz
@@ -8,7 +8,7 @@ RUN tar -xzf /tmp/gosu-1.19.tar.gz --strip-components=1 \
     && go mod download \
     && go mod verify \
     && go build -mod=readonly -trimpath -buildvcs=false -ldflags '-d -w' -o /out/gosu . \
-    && /out/gosu --version | grep -F '1.19 (go1.26.11 on linux/'
+    && /out/gosu --version | grep -F '1.19 (go1.26.12 on linux/'
 
 FROM alpine:3.24.4@sha256:3f4d6b32e26703c6082839234f43769d5046b3ac7c910033911d1e71d8cd630a AS packages
 ADD --checksum=sha256:7b05bc778b8b25cd880835b40114182bd4d1581717504d0129c810c0a14291cb https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/zlib-1.4-r0.apk /packages/zlib.apk
@@ -35,7 +35,7 @@ RUN --mount=type=bind,from=packages,source=/packages,target=/packages \
     && test "$(apk list --installed busybox-binsh | cut -d' ' -f1)" = "busybox-binsh-1.37.0-r34" \
     && test "$(apk list --installed ssl_client | cut -d' ' -f1)" = "ssl_client-1.37.0-r34" \
     && rm /usr/local/bin/gosu && ln -s /usr/bin/gosu /usr/local/bin/gosu \
-    && gosu --version | grep -F '1.19 (go1.26.11 on linux/' \
+    && gosu --version | grep -F '1.19 (go1.26.12 on linux/' \
     && gosu postgres sh -ec 'test "$(id -un)" = postgres' \
     && test "$(postgres --version)" = "postgres (PostgreSQL) 18.7"
 COPY --chmod=755 infra/postgres/entrypoint.sh /usr/local/bin/custombuild-postgres-entrypoint

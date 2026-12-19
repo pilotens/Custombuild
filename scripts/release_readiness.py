@@ -2616,8 +2616,8 @@ def supply_chain_issues(repo: Path) -> list[str]:
         seaweed_source = seaweed_dockerfile.read_text(encoding="utf-8")
         required_seaweed_contract = (
             (
-                "golang:1.26.11-alpine3.24@sha256:"
-                "ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab"
+                "golang:1.26.12-alpine3.24@sha256:"
+                "331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef"
             ),
             "ENV GOTOOLCHAIN=local",
             (
@@ -2625,22 +2625,22 @@ def supply_chain_issues(repo: Path) -> list[str]:
                 "800a91693e2a4e974ef0e2a157b6a04eff9f4df507303b1cff31b0601081fc30"
             ),
             "800a91693e2a4e974ef0e2a157b6a04eff9f4df507303b1cff31b0601081fc30",
-            "a6738e72cd1a9d3b739d191979a2283d015c20220b973fe75affba343b89b57b",
+            "4c54bdbb74c79145d337dfccf9a453d9bbcdf81c23ccf180caca9b3e6f2dbb00",
             "github.com/apache/thrift@v0.25.0",
             "go.etcd.io/etcd/client/pkg/v3@v3.7.1",
-            "golang.org/x/crypto@v0.58.0",
+            "golang.org/x/crypto@v0.60.0",
             "golang.org/x/image@v0.45.0",
-            "golang.org/x/text@v0.43.0",
+            "golang.org/x/text@v0.44.0",
             "google.golang.org/grpc@v1.85.0-dev.0.20260825072537-93e31b48545e",
             "-mod=readonly",
             "FROM scratch AS runtime",
             'io.custombuild.security-overrides.sha256="${SEAWEEDFS_SECURITY_OVERRIDES_SHA256}"',
-            'io.custombuild.go.version="1.26.11"',
+            'io.custombuild.go.version="1.26.12"',
             'io.custombuild.go-apache-thrift.version="0.25.0"',
             'io.custombuild.go-etcd-client-pkg.version="3.7.1"',
-            'io.custombuild.go-x-crypto.version="0.58.0"',
+            'io.custombuild.go-x-crypto.version="0.60.0"',
             'io.custombuild.go-x-image.version="0.45.0"',
-            'io.custombuild.go-x-text.version="0.43.0"',
+            'io.custombuild.go-x-text.version="0.44.0"',
             'io.custombuild.go-grpc.version="v1.85.0-dev.0.20260825072537-93e31b48545e"',
             "ENV TMPDIR=/tmp",
         )
