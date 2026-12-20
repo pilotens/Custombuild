@@ -243,10 +243,10 @@ def test_all_external_container_images_are_digest_pinned() -> None:
     assert external_images
     assert all("@sha256:" in image for image in external_images)
     assert web.count("@sha256:") == 3
-    assert "ARG NODE_VERSION=24.24.0" in web
+    assert "ARG NODE_VERSION=24.22.3" in web
     assert (
-        "node:24.24.0-trixie-slim@sha256:"
-        "fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6"
+        "node:24.22.3-trixie-slim@sha256:"
+        "af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0"
     ) in web
     assert (
         "cgr.dev/chainguard/glibc-dynamic:latest@sha256:"
@@ -268,7 +268,7 @@ def test_all_external_container_images_are_digest_pinned() -> None:
         "openssl-4.0-libssl=4.0.4-r0",
         "libuv=1.53.0-r0",
         "zlib=1.3.2.1_rc20260921-r2",
-        "nodejs-24=24.24.0-r0",
+        "nodejs-24=24.22.3-r0",
     ):
         assert package in web
     assert "COPY --from=base /usr/local/bin/node" not in web
@@ -276,7 +276,7 @@ def test_all_external_container_images_are_digest_pinned() -> None:
     assert 'ENTRYPOINT ["/usr/bin/node"]' in web
     assert 'CMD ["/usr/bin/node", "-e"' in web
     assert "require('node:inspector')" in web
-    assert "process.version !== 'v24.24.0'" in web
+    assert "process.version !== 'v24.22.3'" in web
     assert "apt-get" not in web
 
 
@@ -397,7 +397,7 @@ def test_python_runtime_build_probes_import_the_real_entrypoint_dependencies() -
         (
             "apps/web/Dockerfile",
             20,
-            "ed96b275d330e7dd4956c53864253ac73972b9bb702d2f613396d4d27cd38bb2",
+            "a01e34d3d315a893b673378e66465e0ddfd430e292e392b5b34e61dc90645982",
         ),
         (
             "services/api/Dockerfile",
@@ -469,7 +469,7 @@ def test_worker_runtime_packages_are_scanner_visible_and_exact() -> None:
 
 def test_ci_uses_the_same_node_release_as_the_web_image() -> None:
     web = Path("apps/web/Dockerfile").read_text(encoding="utf-8")
-    expected = "24.24.0"
+    expected = "24.22.3"
 
     assert f"ARG NODE_VERSION={expected}" in web
     for workflow in (".github/workflows/ci.yml", ".github/workflows/prod-ci.yml"):

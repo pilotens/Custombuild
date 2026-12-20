@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
 
-ARG NODE_VERSION=24.24.0
+ARG NODE_VERSION=24.22.3
 ARG PNPM_VERSION=11.7.0
 
-FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS base
+FROM node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS base
 
 ARG NODE_VERSION
 ARG PNPM_VERSION
@@ -11,7 +11,7 @@ ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:${PATH} \
     NEXT_TELEMETRY_DISABLED=1
 
-RUN test "${NODE_VERSION}" = "24.24.0" \
+RUN test "${NODE_VERSION}" = "24.22.3" \
     && corepack enable \
     && corepack prepare "pnpm@${PNPM_VERSION}" --activate
 WORKDIR /workspace
@@ -66,7 +66,7 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
       libnghttp2-14=1.71.0-r0 \
       libstdc++=16.2.0-r2 \
       libuv=1.53.0-r0 \
-      nodejs-24=24.24.0-r0 \
+      nodejs-24=24.22.3-r0 \
       openssl-4.0-libcrypto=4.0.4-r0 \
       openssl-4.0-libssl=4.0.4-r0 \
       openssl-provider-legacy-allowed=4.1.0-r0 \
@@ -76,10 +76,10 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
     && awk 'BEGIN { RS=""; FS="\n" } { name=""; version=""; for (i=1; i<=NF; i++) { if ($i ~ /^P:/) name=substr($i,3); if ($i ~ /^V:/) version=substr($i,3) } if (name != "") print name "=" version }' \
       /base-chroot/lib/apk/db/installed | sort > /tmp/runtime-package-closure \
     && test "$(wc -l < /tmp/runtime-package-closure)" = "20" \
-    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "ed96b275d330e7dd4956c53864253ac73972b9bb702d2f613396d4d27cd38bb2" \
+    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "a01e34d3d315a893b673378e66465e0ddfd430e292e392b5b34e61dc90645982" \
     && PATH=/usr/bin:/usr/sbin:/sbin:/bin \
       chroot /base-chroot /usr/bin/node -e \
-      "const fs = require('node:fs'); require('node:inspector'); if (process.version !== 'v24.24.0') process.exit(1); for (const path of ['/usr/local/bin/node', '/usr/bin/npm', '/usr/bin/pnpm', '/usr/bin/corepack']) if (fs.existsSync(path)) process.exit(1)"
+      "const fs = require('node:fs'); require('node:inspector'); if (process.version !== 'v24.22.3') process.exit(1); for (const path of ['/usr/local/bin/node', '/usr/bin/npm', '/usr/bin/pnpm', '/usr/bin/corepack']) if (fs.existsSync(path)) process.exit(1)"
 
 
 FROM runtime-base AS runner

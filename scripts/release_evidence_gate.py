@@ -112,7 +112,7 @@ REQUIRED_NATIVE_PACKAGES = {
             ("krb5-libs", "1.22.4-r0"),
         }
     ),
-    "web": WOLFI_LIBC | frozenset({("nodejs-24", "24.24.0-r0")}),
+    "web": WOLFI_LIBC | frozenset({("nodejs-24", "24.22.3-r0")}),
 }
 BUILT_IMAGE_NAMES = {
     "api": "custombuild-api",
