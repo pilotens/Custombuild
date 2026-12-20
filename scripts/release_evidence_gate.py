@@ -35,9 +35,9 @@ REQUIRED_IMAGES = frozenset(
 )
 WOLFI_LIBC = frozenset(
     {
-        ("glibc-2.44", "2.44-r16"),
-        ("glibc-2.44-locale-posix", "2.44-r16"),
-        ("ld-linux-2.44", "2.44-r16"),
+        ("glibc-2.44", "2.44-r34"),
+        ("glibc-2.44-locale-posix", "2.44-r34"),
+        ("ld-linux-2.44", "2.44-r34"),
     }
 )
 REQUIRED_NATIVE_PACKAGES = {
@@ -112,7 +112,7 @@ REQUIRED_NATIVE_PACKAGES = {
             ("krb5-libs", "1.22.4-r0"),
         }
     ),
-    "web": WOLFI_LIBC | frozenset({("nodejs-24", "24.22.3-r0")}),
+    "web": WOLFI_LIBC | frozenset({("nodejs-24", "24.24.0-r0")}),
 }
 BUILT_IMAGE_NAMES = {
     "api": "custombuild-api",

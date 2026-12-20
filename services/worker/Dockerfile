@@ -71,9 +71,9 @@ COPY --from=runtime-base / /base-chroot
 RUN apk add --no-cache --no-scripts --root /base-chroot \
       ca-certificates-bundle=20261020-r0 \
       gdbm=1.26-r9 \
-      glibc-2.44-locale-posix=2.44-r16 \
-      glibc-2.44=2.44-r16 \
-      ld-linux-2.44=2.44-r16 \
+      glibc-2.44-locale-posix=2.44-r34 \
+      glibc-2.44=2.44-r34 \
+      ld-linux-2.44=2.44-r34 \
       libLLVM-23=23.1.5-r0 \
       libbrotlicommon1=1.2.1-r3 \
       libbrotlidec1=1.2.1-r3 \
@@ -126,7 +126,7 @@ RUN apk add --no-cache --no-scripts --root /base-chroot \
     && awk 'BEGIN { RS=""; FS="\n" } { name=""; version=""; for (i=1; i<=NF; i++) { if ($i ~ /^P:/) name=substr($i,3); if ($i ~ /^V:/) version=substr($i,3) } if (name != "") print name "=" version }' \
       /base-chroot/lib/apk/db/installed | sort > /tmp/runtime-package-closure \
     && test "$(wc -l < /tmp/runtime-package-closure)" = "53" \
-    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "3af8436e5d22c09ff0cd01a7f1b0e8c16955176ea088a6abb428614d079728a3"
+    && test "$(sha256sum /tmp/runtime-package-closure | cut -d ' ' -f 1)" = "33722028b202fb67c0ccf2703753545793091df6ee6557e25a669d0347b0eb5f"
 
 COPY --from=builder /opt/custombuild-venv /base-chroot/opt/custombuild-venv
 COPY --from=builder /app/packages /base-chroot/app/packages

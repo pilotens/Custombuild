@@ -243,10 +243,10 @@ def test_all_external_container_images_are_digest_pinned() -> None:
     assert external_images
     assert all("@sha256:" in image for image in external_images)
     assert web.count("@sha256:") == 3
-    assert "ARG NODE_VERSION=24.22.3" in web
+    assert "ARG NODE_VERSION=24.24.0" in web
     assert (
-        "node:24.22.3-trixie-slim@sha256:"
-        "af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0"
+        "node:24.24.0-trixie-slim@sha256:"
+        "fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6"
     ) in web
     assert (
         "cgr.dev/chainguard/glibc-dynamic:latest@sha256:"
@@ -268,7 +268,7 @@ def test_all_external_container_images_are_digest_pinned() -> None:
         "openssl-4.0-libssl=4.0.4-r0",
         "libuv=1.53.0-r0",
         "zlib=1.3.2.1_rc20260921-r2",
-        "nodejs-24=24.22.3-r0",
+        "nodejs-24=24.24.0-r0",
     ):
         assert package in web
     assert "COPY --from=base /usr/local/bin/node" not in web
@@ -276,7 +276,7 @@ def test_all_external_container_images_are_digest_pinned() -> None:
     assert 'ENTRYPOINT ["/usr/bin/node"]' in web
     assert 'CMD ["/usr/bin/node", "-e"' in web
     assert "require('node:inspector')" in web
-    assert "process.version !== 'v24.22.3'" in web
+    assert "process.version !== 'v24.24.0'" in web
     assert "apt-get" not in web
 
 
@@ -397,17 +397,17 @@ def test_python_runtime_build_probes_import_the_real_entrypoint_dependencies() -
         (
             "apps/web/Dockerfile",
             20,
-            "66a00fc86a7f7069f7de8cd64d87855327863ec8d5c6e3bdb72a6a74cd723ac1",
+            "ed96b275d330e7dd4956c53864253ac73972b9bb702d2f613396d4d27cd38bb2",
         ),
         (
             "services/api/Dockerfile",
             28,
-            "3c74e0110b643623502f035b57230f4b8495e6f26136adf4e42ed670c430d64b",
+            "72e4d14e975c7082ccc409bf59b2e86b01efeb60d6529551f06f2f5ebe286679",
         ),
         (
             "services/worker/Dockerfile",
             53,
-            "3af8436e5d22c09ff0cd01a7f1b0e8c16955176ea088a6abb428614d079728a3",
+            "33722028b202fb67c0ccf2703753545793091df6ee6557e25a669d0347b0eb5f",
         ),
     ),
 )
@@ -469,7 +469,7 @@ def test_worker_runtime_packages_are_scanner_visible_and_exact() -> None:
 
 def test_ci_uses_the_same_node_release_as_the_web_image() -> None:
     web = Path("apps/web/Dockerfile").read_text(encoding="utf-8")
-    expected = "24.22.3"
+    expected = "24.24.0"
 
     assert f"ARG NODE_VERSION={expected}" in web
     for workflow in (".github/workflows/ci.yml", ".github/workflows/prod-ci.yml"):

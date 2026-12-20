@@ -17,9 +17,9 @@ ADD --checksum=sha256:c5a1ead1ac402f4afe3974f4d10c2de3d29bd48c04bfb62501202c88dc
 ADD --checksum=sha256:4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817 https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk /packages/libcrypto3.apk
 ADD --checksum=sha256:f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4 https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk /packages/libssl3.apk
 ADD --checksum=sha256:b7d56295eab909875e724992b53ccc242fa792b40d682f303595f958a97b0224 https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-2.13.9-r5.apk /packages/libxml2.apk
-ADD --checksum=sha256:2e1cdc1b658f482e97ce8d58edea938e3673f6a2bea9055d12db7166948181ef https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r34.apk /packages/busybox.apk
-ADD --checksum=sha256:75f91880569d1342c8a88fb053892e9b549eca0343dd87b9f121a40e7d8c0a88 https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r34.apk /packages/busybox-binsh.apk
-ADD --checksum=sha256:c597b511431c129f2e3b942560e345da52a7bfcb800dd89082b6a9b75224e66e https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r34.apk /packages/ssl_client.apk
+ADD --checksum=sha256:2e1cdc1b658f482e97ce8d58edea938e3673f6a2bea9055d12db7166948181ef https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r35.apk /packages/busybox.apk
+ADD --checksum=sha256:75f91880569d1342c8a88fb053892e9b549eca0343dd87b9f121a40e7d8c0a88 https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r35.apk /packages/busybox-binsh.apk
+ADD --checksum=sha256:c597b511431c129f2e3b942560e345da52a7bfcb800dd89082b6a9b75224e66e https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r35.apk /packages/ssl_client.apk
 
 FROM postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 AS prepared
 COPY --from=gosu-builder --chmod=755 /out/gosu /usr/bin/gosu
@@ -31,9 +31,9 @@ RUN --mount=type=bind,from=packages,source=/packages,target=/packages \
     && test "$(apk list --installed libcrypto3 | cut -d' ' -f1)" = "libcrypto3-3.5.10-r0" \
     && test "$(apk list --installed libssl3 | cut -d' ' -f1)" = "libssl3-3.5.10-r0" \
     && test "$(apk list --installed libxml2 | cut -d' ' -f1)" = "libxml2-2.13.9-r5" \
-    && test "$(apk list --installed busybox | cut -d' ' -f1)" = "busybox-1.37.0-r34" \
-    && test "$(apk list --installed busybox-binsh | cut -d' ' -f1)" = "busybox-binsh-1.37.0-r34" \
-    && test "$(apk list --installed ssl_client | cut -d' ' -f1)" = "ssl_client-1.37.0-r34" \
+    && test "$(apk list --installed busybox | cut -d' ' -f1)" = "busybox-1.37.0-r35" \
+    && test "$(apk list --installed busybox-binsh | cut -d' ' -f1)" = "busybox-binsh-1.37.0-r35" \
+    && test "$(apk list --installed ssl_client | cut -d' ' -f1)" = "ssl_client-1.37.0-r35" \
     && rm /usr/local/bin/gosu && ln -s /usr/bin/gosu /usr/local/bin/gosu \
     && gosu --version | grep -F '1.19 (go1.26.12 on linux/' \
     && gosu postgres sh -ec 'test "$(id -un)" = postgres' \
