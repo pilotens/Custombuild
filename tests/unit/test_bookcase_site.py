@@ -10,16 +10,18 @@ from custombuild_manufacturing.furniture_profiles import preview_furniture
 from tests.unit.test_bookcase_angles import trial
 
 
-def installed_trial(left=20_000, right=20_000, floor=0, ceiling=None, front=None, **profile):
+def installed_trial(
+    left=20_000, right=20_000, floor=0, ceiling=None, front=None, rear=24_000, **profile
+):
     sample = trial(shelf_count=2, divider_count=0)
     p = sample.design.intent
     site = InstallationSpace(
         width_um=p.width_um + left + right,
         height_um=p.height_um + (floor or 0),
-        depth_um=p.depth_um + 20_000,
+        depth_um=p.depth_um + rear,
         left_allowance_um=left,
         right_allowance_um=right,
-        rear_allowance_um=20_000,
+        rear_allowance_um=rear,
         front_allowance_um=0,
         top_allowance_um=0,
         bottom_allowance_um=floor,
@@ -40,7 +42,7 @@ def installed_trial(left=20_000, right=20_000, floor=0, ceiling=None, front=None
 
 
 def test_reference_strokes_inside_finished_width_still_conflict_with_skirting():
-    w = installed_trial()
+    w = installed_trial(rear=20_000)
     before = w.model_dump(mode="json")
     report = preview_furniture(w)
     dims = report["workshop_handoff"]["dimensions"]
@@ -59,6 +61,7 @@ def test_reference_strokes_inside_finished_width_still_conflict_with_skirting():
     assert {r["code"] for r in site["issues"]} == {
         "STANDING_LEFT_CLEARANCE",
         "STANDING_RIGHT_CLEARANCE",
+        "STANDING_REAR_CLEARANCE",
         "STANDING_HEIGHT_UNMEASURED",
         "STANDING_FRONT_UNMEASURED",
     }
@@ -117,10 +120,10 @@ def test_front_insertion_clearance_is_independent_of_customer_depth_and_trim():
     assert review_furniture_dimensions(w.design)["standing_assembly"]["state"] == "blocked"
 
 
-def test_unavailable_rear_space_blocks_even_if_that_wall_has_no_outward_stroke():
-    w = installed_trial(27_000, 27_000, ceiling=1_300_000, front=600_000)
-    changed = w.design.installation.model_copy(update={"rear_allowance_um": 19_999})
-    result = review_furniture_dimensions(w.design.model_copy(update={"installation": changed}))
+@pytest.mark.parametrize("reservation", [19_999, 20_000])
+def test_unavailable_rear_space_blocks_even_if_that_wall_has_no_outward_stroke(reservation):
+    w = installed_trial(27_000, 27_000, ceiling=1_300_000, front=600_000, rear=reservation)
+    result = review_furniture_dimensions(w.design)
     assert result["standing_assembly"]["state"] == "blocked"
     assert "STANDING_REAR_CLEARANCE" in {i["code"] for i in result["issues"]}
 
@@ -282,3 +285,11 @@ def test_legacy_example_values_are_not_observations():
     wall_only = review(site.model_copy(update={"surveyed_fields": ("left_wall",)}))
     assert wall_only["walls"][0]["measured_margin_um"] == 4000
     assert wall_only["measured_front_space_um"] is None
+
+
+def test_measured_zero_rear_margin_blocks_despite_positive_design_allowance():
+    w = installed_trial(31_000, 31_000, ceiling=1_300_000, front=600_000)
+    site = w.design.installation.model_copy(update={"measured_rear_wall_um": 20_000})
+    report = review_furniture_dimensions(w.design.model_copy(update={"installation": site}))
+    assert report["standing_assembly"]["state"] == "blocked"
+    assert "STANDING_REAR_MEASURED_CLEARANCE" in {i["code"] for i in report["issues"]}

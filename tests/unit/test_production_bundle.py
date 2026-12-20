@@ -458,7 +458,7 @@ def test_surface_back_deferral_does_not_hide_an_unrelated_rabbet(
     )
     monkeypatch.setattr(
         manufacturing_dfm,
-        "_canonical_bookcase_design",
+        "canonical_bookcase_design",
         lambda _design: canonical_with_extra,
     )
 

@@ -3,7 +3,7 @@
 Datum: 2026-08-14
 Syfte: ett autonomt arbetsprogram som kan köras sekventiellt över natten utan att uppfinna verkstadsdata eller aktivera fysisk tillverkning
 
-> **Policyuppdatering 2026-08-17:** [Adhesive-free joining policy](ADHESIVE_FREE_JOINING_POLICY.md)
+> **Policyuppdatering 2026-08-17:** [Adhesive-free joining policy](../ADHESIVE_FREE_JOINING_POLICY.md)
 > är styrande. Tidigare limalternativ i denna historiska plan är indragna.
 
 > **Genomförandeuppdatering 2026-08-17:** A7/A8-artefakter som kräver verklig

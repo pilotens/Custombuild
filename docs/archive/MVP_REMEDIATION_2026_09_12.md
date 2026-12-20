@@ -45,7 +45,7 @@ manufacturing design. Preserve its explicit unknowns. Do not silently replace
 material, choose installation allowances, reduce book loading, add hidden
 splices, or treat a stock-fit result as structural qualification.
 
-Implemented: [explicit module planning](MODULE_PLANNING.md) produces bounded,
+Implemented: [explicit module planning](../MODULE_PLANNING.md) produces bounded,
 separate carcass drafts with canonical geometry, exact overall dimensions,
 preserved material/installation requirements and load accounting. The complete
 plan and individual workspaces can be downloaded without changing the source

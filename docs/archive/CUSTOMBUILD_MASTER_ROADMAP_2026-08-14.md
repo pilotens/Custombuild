@@ -4,7 +4,7 @@ Datum: 2026-08-14<br>
 Status: levande masterlista för segmenterat genomförande<br>
 Källor: den utvecklade produktvisionen, den externa granskningen av leveranspaketet, tidigare frontend-/geometri-/driftrevisioner samt aktuell käll- och runtimekontroll.
 
-> **Policyuppdatering 2026-08-17:** [Adhesive-free joining policy](ADHESIVE_FREE_JOINING_POLICY.md)
+> **Policyuppdatering 2026-08-17:** [Adhesive-free joining policy](../ADHESIVE_FREE_JOINING_POLICY.md)
 > är styrande. Alla äldre alternativ med lim eller kemiskt bunden fogning är
 > indragna. Torrt självlåsande montage prioriteras; annars krävs explicit
 > demonterbar mekanisk infästning.
@@ -333,7 +333,7 @@ Skapa en immutable designrevision, verifiera artifactinventering och hash, visa 
 
 Arbetet startar med P0.1–P0.4 eftersom de kombinerar hög säkerhetsnytta med tydliga, testbara kontrakt. Därefter följer provenance, BOM/QA/manual/setup och först sedan de bredare produktsegmenten i P1. P2 och P3 startas inte utan de uttryckliga beslut som listas ovan.
 
-Detaljerad nulägesanalys finns i `docs/FULL_APPLICATION_READINESS_2026-08-14.md`. Den tidigare segmentlistan finns i `docs/OVERNIGHT_EXECUTION_PLAN_2026-08-14.md`; detta dokument är den kanoniska sammanslagna listan.
+Detaljerad nulägesanalys finns i `docs/archive/FULL_APPLICATION_READINESS_2026-08-14.md`. Den tidigare segmentlistan finns i `docs/archive/OVERNIGHT_EXECUTION_PLAN_2026-08-14.md`; detta dokument är den kanoniska sammanslagna listan.
 
 ## 9. Genomförandelogg
 

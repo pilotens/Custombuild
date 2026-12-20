@@ -59,11 +59,18 @@ def check_bundle(client, archive, draft, p, case, e, tmp_path):
     rows = list(csv.DictReader(io.StringIO(archive.read("bom/cut-list.csv").decode("utf-8-sig"))))
     assert sorted(r["part_id"] for r in rows) == sorted(parts)
     assert set(shapes) == set(parts)
+    raw_geometry = {}
+    if case.product == "shelving":
+        intent = json.loads(archive.read("manufacturing/manufacturing-intent.json"))
+        raw_geometry = {p["part_id"]: p["raw_blank_dimensions_um"] for p in intent["parts"]}
+        assert raw_geometry.keys() == parts.keys() and len(intent["parts"]) == len(parts)
     face_count = 0
     bore_count = 0
     for row in rows:
         part = parts[row["part_id"]]
-        verify_cut(row, part)
+        verify_cut(
+            row, part, review_geometry=raw_geometry[part["part_id"]] if raw_geometry else None
+        )
         (shape,) = shapes[part["part_id"]]
         bore_count += verify_part_borings(archive, part, shape)
         sheet = response_json(

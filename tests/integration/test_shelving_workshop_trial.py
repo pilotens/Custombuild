@@ -71,7 +71,7 @@ def test_package_matches_independent_corner_geometry_and_hardware_inventory(tmp_
         holes = [
             (e.dxf.center.x, e.dxf.center.y, e.dxf.radius)
             for e in dxf.modelspace().query("CIRCLE")
-            if e.dxf.layer == "DRILL"
+            if e.dxf.layer == "DRILL_Z12.5MM"
         ]
         assert holes.count((20.0, 36.0, 1.75)) == 1
         step = tmp_path / "with-angles.step"
@@ -136,15 +136,15 @@ def test_package_matches_independent_corner_geometry_and_hardware_inventory(tmp_
         assert ply.isInside((12.2, y, 600)) and not ls.isInside((12.2, y, 600))
         assert not ply.isInside((11.8, y, 600)) and not ls.isInside((11.8, y, 600))
         assert ls.isInside((11.5, y, 600))
-        # Shelf ends at Y=257.65; the rear wall of each side groove is Y=258.
+        # Shelf ends at Y=254. The rear wall of each stopped dado is Y=254.35.
         shelf = next(p for p in model["parts"] if p["role"] == "shelf")
         wood = assembly.objects["timber/" + shelf["part_id"]].toCompound().Solids()[0]
         bb = wood.BoundingBox()
         zmid = (bb.zmin + bb.zmax) / 2
-        assert bb.ymax == pytest.approx(257.65, abs=0.001)
-        assert wood.isInside((15, 257.55, zmid)) and not ls.isInside((15, 257.55, zmid))
-        assert not wood.isInside((15, 257.85, zmid)) and not ls.isInside((15, 257.85, zmid))
-        assert ls.isInside((15, 258.2, zmid))
+        assert bb.ymax == pytest.approx(254.0, abs=0.001)
+        assert wood.isInside((15, 253.9, zmid)) and not ls.isInside((15, 253.9, zmid))
+        assert not wood.isInside((15, 254.2, zmid)) and not ls.isInside((15, 254.2, zmid))
+        assert ls.isInside((15, 254.55, zmid))
         fit_report = json.loads(z.read("inspection/groove-fits.json"))
         assert (
             fit_report["revision"] == manifest["revision"]
@@ -157,6 +157,28 @@ def test_package_matches_independent_corner_geometry_and_hardware_inventory(tmp_
             csv.DictReader(
                 io.StringIO(z.read("inspection/first-article-checks.csv").decode("utf-8-sig"))
             )
+        )
+        assert all(
+            row["revision"] == str(manifest["revision"])
+            and row["design_hash"] == manifest["design_hash"]
+            and not any(row[key] for key in ("measurement_uncertainty", "measured", "result"))
+            for row in datum_rows
+        )
+        thickness = next(
+            row
+            for row in datum_rows
+            if row["part_name"] == "left-side" and row["check"] == "actual_thickness"
+        )
+        assert (thickness["expected"], thickness["model_min"], thickness["model_max"]) == (
+            "18.000",
+            "17.900",
+            "18.100",
+        )
+        gaps = [row for row in datum_rows if row["origin_semantics"] == "LOWER_ACCEPTANCE_LIMIT"]
+        assert gaps and all((row["model_min"], row["model_max"]) == ("0.050", "") for row in gaps)
+        counts = [row for row in datum_rows if row["unit"] == "count"]
+        assert counts and all(
+            row["model_min"] == row["expected"] == row["model_max"] for row in counts
         )
         alignment_rows = [r for r in datum_rows if r["origin_semantics"] == "INSTALLED_FRONT_DATUM"]
         assert len(alignment_rows) == 2 and all(

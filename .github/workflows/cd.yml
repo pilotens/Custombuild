@@ -13,6 +13,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The release jobs below run only in the canonical repository. After a move or
+  # rename they would otherwise be skipped, which can look like a passed release.
+  release-repository-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the canonical release repository
+        run: |
+          if [ "$GITHUB_REPOSITORY" != 'pilotens/Custombuild' ]; then
+            echo "::error::Release jobs are bound to pilotens/Custombuild, not $GITHUB_REPOSITORY. Update the repository conditions in cd.yml in a reviewed change."
+            exit 1
+          fi
+
   quality-evidence:
     if: >-
       github.repository == 'pilotens/Custombuild' &&
@@ -48,7 +62,7 @@ jobs:
           version: 11.7.0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 24.22.2
+          node-version: 24.22.3
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - name: Install exact release dependencies
@@ -368,7 +382,7 @@ jobs:
           version: 11.7.0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 24.22.2
+          node-version: 24.22.3
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - name: Download the exact build-once image archives
@@ -576,7 +590,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(docker compose --file compose.yml exec -T web /usr/bin/node --version)" = "v24.22.2"
+          test "$(docker compose --file compose.yml exec -T web /usr/bin/node --version)" = "v24.22.3"
           docker compose --file compose.yml exec -T web /usr/bin/node -e \
             "if (process.execPath !== '/usr/bin/node' || process.getuid() !== 65532) throw new Error(process.execPath + ':' + process.getuid())"
           docker compose --file compose.yml exec -T api /opt/custombuild-venv/bin/python - <<'PY'

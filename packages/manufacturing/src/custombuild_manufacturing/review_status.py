@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from .adapters import canonical_bookcase_design
 from .dfm import STOCK_PROFILE_MISSING_CODE
 from .grain import DFM_GRAIN_BLOCKER_CODE, DFM_GRAIN_REQUIRED_ACTION
 
@@ -250,37 +251,10 @@ def joint_retention_contract_is_structurally_complete(
     return True
 
 
-def _canonical_design_for_retention_check(design_result: Any) -> Any | None:
-    """Rebuild and compare exact topology so removed joints fail closed."""
-
-    try:
-        from custombuild_domain import BookcaseDesignSpec, build_bookcase
-
-        spec = BookcaseDesignSpec.model_validate(getattr(design_result, "spec", None))
-        canonical = build_bookcase(spec)
-    except (TypeError, ValueError):
-        return None
-    if any(
-        getattr(design_result, field, None) != getattr(canonical, field)
-        for field in (
-            "design_hash",
-            "engine_version",
-            "template_version",
-            "spec",
-            "parts",
-            "joints",
-            "assembly_graph",
-            "total_weight_g",
-        )
-    ):
-        return None
-    return canonical
-
-
 def dado_retention_evidence_missing(design_result: Any) -> bool:
     """Return true unless every retention-required carcass DADO is covered."""
 
-    canonical = _canonical_design_for_retention_check(design_result)
+    canonical = canonical_bookcase_design(design_result)
     if canonical is None:
         return True
     dado_joints = tuple(
@@ -345,7 +319,7 @@ def back_panel_retention_evidence_missing(design_result: Any) -> bool:
         BookcaseDesignSpec.model_validate(getattr(design_result, "spec", None))
     except (ImportError, TypeError, ValueError):
         return False
-    canonical = _canonical_design_for_retention_check(design_result)
+    canonical = canonical_bookcase_design(design_result)
     if canonical is None:
         return True
     back_panel = _enum_value(getattr(canonical.spec.parameters, "back_panel", None))

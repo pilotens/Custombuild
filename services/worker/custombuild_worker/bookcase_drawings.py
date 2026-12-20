@@ -145,11 +145,15 @@ def verify_panel_dxf(
             or set(record["open_end_reliefs"]) != set(f.open_end_reliefs)
         ):
             raise ValueError(f"Fel DXF-mått, djup eller spårstopp: {f.feature_id}")
+        # Derive the layer independently from the domain cut, never from DXF comments.
+        suffix = "THRU" if f.through else f"Z{mm(cut.depth)}MM"
         if cut.width:
-            expected.append(_rect("GROOVE", cut.u, cut.v, cut.width, cut.length))
-            expected.extend(("GROOVE", "circle", x, y, cut.radius) for x, y in cut.corners)
+            expected.append(_rect(f"GROOVE_{suffix}", cut.u, cut.v, cut.width, cut.length))
+            expected.extend(
+                (f"RELIEF_{suffix}", "circle", x, y, cut.radius) for x, y in cut.corners
+            )
         else:
-            expected.append(("DRILL", "circle", cut.u, cut.v, cut.radius))
+            expected.append((f"DRILL_{suffix}", "circle", cut.u, cut.v, cut.radius))
             pilots.append(
                 ReadbackPilot(
                     f.feature_id,
@@ -164,7 +168,7 @@ def verify_panel_dxf(
                 )
             )
     actual = Counter(_entity(e) for e in doc.modelspace())
-    if actual != Counter(expected):
+    if actual != Counter(expected) or any(str(row[0]) not in doc.layers for row in expected):
         raise ValueError(
             f"DXF-geometrin avviker från orderns hål eller kontur: {part.part_id}/{side}"
         )

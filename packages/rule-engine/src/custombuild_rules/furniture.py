@@ -5,17 +5,22 @@ from __future__ import annotations
 from fractions import Fraction
 from typing import Any
 
+from custombuild_domain.door_movement import (
+    MOVEMENT_SOURCE,
+    RADIAL_PPM_PER_PERMILLE,
+    leaf_clearances,
+    swelling_um,
+)
 from custombuild_domain.enums import MaterialType
 from custombuild_domain.furniture import ChairIntent, ChestIntent, DiningTableIntent, TableIntent
 from custombuild_domain.furniture_catalog import resolve_material
 from custombuild_domain.furniture_dimensions import review_furniture_dimensions
 from custombuild_domain.furniture_engine import FurnitureResult
 from custombuild_domain.furniture_frames import rotated_yz
-from custombuild_domain.models import TRIAL_ANGLE_SET_MASS_G
 
 from .engine import RuleEngine
 
-FURNITURE_RULES_VERSION = "furniture-rules-1.1.0"
+FURNITURE_RULES_VERSION = "furniture-rules-1.3.0"
 
 
 def _rule(code: str, title: str, status: str, detail: str, **values: Any) -> dict[str, Any]:
@@ -27,6 +32,10 @@ def _rule(code: str, title: str, status: str, detail: str, **values: Any) -> dic
         "values": values,
         "rules_version": FURNITURE_RULES_VERSION,
     }
+
+
+def _sv(um: int) -> str:
+    return f"{um / 1000:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def evaluate_furniture(result: FurnitureResult) -> dict[str, Any]:
@@ -72,8 +81,39 @@ def evaluate_furniture(result: FurnitureResult) -> dict[str, Any]:
                 "Tippningsscreeningen tillgodoräknar ingen stabiliserande beslagsvikt.",
                 angle_count=len(result.trial_angles),
                 screw_count=2 * len(result.trial_angles),
-                estimated_fitting_mass_g=len(result.trial_angles) * TRIAL_ANGLE_SET_MASS_G,
+                estimated_fitting_mass_g=result.shelving_result.estimated_fitting_mass_g,
                 required_joint_shear_n=result.shelving_result.minimum_retention_shear_load_n,
+            )
+        )
+    if result.shelving_result and result.shelving_result.spec.parameters.door_hinge:
+        widest = max(
+            leaf_clearances(result.parts, result.shelving_result.spec.parameters),
+            key=lambda leaf: leaf.width_um,
+        )
+        radial = swelling_um(widest.width_um, 10, ppm=RADIAL_PPM_PER_PERMILLE)
+        tangential = swelling_um(widest.width_um, 10)
+        rise = widest.maximum_rise_permille
+        rules.append(
+            _rule(
+                "CB-DOOR-MOVEMENT-001",
+                "Luckornas fuktrörelse",
+                "BLOCK",
+                f"Den bredaste luckan är {_sv(widest.width_um)} mm tvärs fibrerna och ändras "
+                f"{_sv(radial)}–{_sv(tangential)} mm i bredd per procentenhet fuktkvot. "
+                f"Av {_sv(widest.free_reveal_um)} mm springa återstår "
+                f"{_sv(widest.usable_reveal_um)} mm efter toleranser för lucka och motkant. "
+                "Inom 6–14 % fuktkvot är gränsen före mätosäkerhet "
+                f"{rise // 10},{rise % 10} procentenheters ökning efter att luckan passats in. "
+                "Ange platsens fuktintervall och fuktkvoten vid inpassning i provunderlaget, "
+                "eller välj smalare eller formstabila luckor. "
+                f"Källa: {MOVEMENT_SOURCE}.",
+                leaf=widest.leaf,
+                leaf_width_mm=widest.width_um / 1000,
+                free_reveal_mm=widest.free_reveal_um / 1000,
+                usable_reveal_mm=widest.usable_reveal_um / 1000,
+                radial_movement_per_point_mm=radial / 1000,
+                tangential_movement_per_point_mm=tangential / 1000,
+                maximum_rise_points=rise / 10,
             )
         )
     if isinstance(p, DiningTableIntent | TableIntent):

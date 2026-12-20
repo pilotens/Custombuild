@@ -17,6 +17,7 @@ from custombuild_domain.bookcase_site import StandingSiteReview
 from custombuild_domain.furniture import FurnitureWorkspace, furniture_review_schema
 from custombuild_domain.furniture_engine import build_furniture
 from custombuild_manufacturing.adapters import adapt_design_result
+from custombuild_manufacturing.bookcase_cut_list import bookcase_cut_list
 from custombuild_manufacturing.bookcase_qualification import BookcaseProfile, bookcase_scope
 from custombuild_manufacturing.bookcase_test_results import (
     BookcaseTestResults,
@@ -32,13 +33,18 @@ from custombuild_manufacturing.quality import (
     manufacturing_intent_json_schema,
 )
 
-from .documents import assembly_manual_pdf
+from .bookcase_controls import inspection_records
+from .bookcase_machining import MACHINING_NOTE, MACHINING_PATH, machining_sheet
+from .documents import assembly_manual_pdf, label_grain, labels_pdf
 from .furniture_assembly import assembly_documents
 from .part_drawings import part_drawings_pdf
 from .shelving_trial import shelving_trial_protocol
 
 MAX_FURNITURE_REVIEW_PARTS = 128
 MAX_FURNITURE_REVIEW_BYTES = 16 * 1024 * 1024
+
+
+LABELS_PATH = "labels/part-labels.pdf"
 
 
 def _json(value: Any) -> bytes:
@@ -88,8 +94,17 @@ def build_furniture_review(
     }
     files.update(assembly_documents(result))
     shelving = result.shelving_result
+    cabinet = shelving is not None and bool(shelving.spec.parameters.door_hinge)
     if shelving is not None:
-        space = verify_assembly_space(shelving, cad.step) if shelving.trial_angles else None
+        files["bom/cut-list.csv"] = bookcase_cut_list(
+            result,
+            adapted.parts,
+            workshop_profile.physical_results if workshop_profile else None,
+        )
+        files[LABELS_PATH] = labels_pdf(result, grain_axes=label_grain(adapted.parts))
+        space = (
+            verify_assembly_space(shelving, cad.step) if shelving.trial_angles or cabinet else None
+        )
         site_data = preview["workshop_handoff"]["dimensions"]["standing_assembly"]
         site = StandingSiteReview.model_validate(site_data) if site_data else None
         if space:
@@ -103,7 +118,12 @@ def build_furniture_review(
                     "design_hash": result.design_hash,
                     "revision": workspace.design.revision,
                     "units": "integer_micrometres",
-                    "scope": "Rigid timber, straight translations, no fixtures or human clearance.",
+                    "scope": (
+                        "Carcass timber only. Hinged door clipping and swing, fixtures and "
+                        "operator clearance are outside this straight-translation check."
+                        if cabinet
+                        else "Rigid timber, straight translations, no fixtures or human clearance."
+                    ),
                     **asdict(space),
                     "standing_site": site_data,
                 }
@@ -146,6 +166,7 @@ def build_furniture_review(
                     "joints": [asdict(f) for f in trial_groove_fits(result.parts, result.joints)],
                 }
             )
+            files.update(inspection_records(result, files["inspection/groove-fits.json"]))
             files["assembly/trial-angles.json"] = _json(
                 {
                     "design_hash": result.design_hash,
@@ -162,11 +183,11 @@ def build_furniture_review(
                 }
             )
     identity = None
-    cabinet = shelving is not None and bool(shelving.spec.parameters.door_hinge)
     if result.trial_angles or cabinet:
         from .bookcase_readback import order_identity, verify_bookcase_delivery
 
         identity = order_identity(result)
+        files[MACHINING_PATH] = machining_sheet(result, files[MANUFACTURING_INTENT_PATH])
     sources = {p.part_id: p for p in result.parts}
     for original in adapted.parts:
         for view in drawing_faces(sources[original.part_id], original):
@@ -201,27 +222,49 @@ def build_furniture_review(
             "\nBOKHYLLA – börja med documents/assembly.pdf för numrerade steg och del-ID.\n"
             "manufacturing/manufacturing-intent.json anger bearbetningar med sida, datum, "
             "speldimension och tolerans. Maskinval krävs inte för detta underlag.\n"
+            "Inköpsmåtten i bom/cut-list.csv är tomma tills verkstaden har angett kapmån. "
+            "Geometrins råmått saknar kapmån. Köp inte ämnen efter färdigmåttet.\n"
+            "Skriv ut labels/part-labels.pdf och märk varje del. Samma del-ID kan ha andra "
+            "mått i en annan revision, så jämför alltid revision och designhash.\n"
         ).encode()
     if cabinet:
         from .cabinet_delivery import (
+            DOOR_TRIAL_CSV,
+            cabinet_trial_rows,
             cabinet_trial_sheet,
             installation_register,
             verify_cabinet_delivery,
         )
 
         files["assembly/door-hardware.json"] = _json(installation_register(result))
+        files[DOOR_TRIAL_CSV] = cabinet_trial_rows(result)
         files["inspection/gangjarnsprov.txt"] = cabinet_trial_sheet(result)
         files["inspection/door-hardware.json"] = _json(verify_cabinet_delivery(result, files))
         files["README.txt"] += (
             "\nUNDERSKÅP – Se documents/assembly.pdf och assembly/door-hardware.json. "
             "Varje lucka och dess gavel har en märkt DXF för respektive sida. "
             "Ø3,5 × 15 mm är provmått för SPAX YELLOX 5x16 i 18 mm valnöt. "
-            "Beslagets fulla rörelse och infästning i virket återstår att prova.\n"
+            "Prova alla öppningar enligt inspection/gangjarnsprov.txt. Orderns mätblad finns i "
+            "inspection/luckprov-per-fack.csv.\n"
         ).encode()
+        if (
+            result.trial_angles
+            and shelving
+            and shelving.spec.parameters.shelf_count
+            and not workshop_profile
+        ):
+            from .bookcase_sample import SAMPLE_PATH, bay_sample
+
+            files[SAMPLE_PATH] = bay_sample(result, files)
+            files["README.txt"] += (
+                "Öppna inspection/fackprov.zip för ett fristående prov av hyllfog, infälld rygg "
+                "och en lucka på fixtur. Börja med LAS-MIG.txt i provpaketet.\n"
+            ).encode()
     elif identity:
         report, joint_sheet = verify_bookcase_delivery(result, files)
         files["inspection/geometry-readback.json"] = _json(report)
         files["inspection/fogprov.csv"] = joint_sheet
+    if result.trial_angles:
         assert shelving is not None
         limits = bookcase_test_limits(shelving, preview["rules"]["evaluations"])
         files["inspection/kvalificeringsprov.json"] = _json(
@@ -242,12 +285,22 @@ def build_furniture_review(
         # Supply the actual qualified site method together with revision-specific steps.
         documents = workshop_profile.reports()
         files["documents/installation.pdf"] = documents["installation"]
+        if cabinet:
+            files["documents/luckprov.pdf"] = documents["door_service"]
+            del files["inspection/gangjarnsprov.txt"], files[DOOR_TRIAL_CSV]
+        if workshop_profile.width_range:
+            files["documents/breddintervall.pdf"] = documents["width_range"]
         files["inspection/qualification.json"] = _json(workshop_profile.model_dump(mode="json"))
         files["README.txt"] = (
             f"Verkstadsritningar · revision {workspace.design.revision} · {result.design_hash}\n"
             f"Provprofil {workshop_profile.profile_id}. Läs documents/installation.pdf och "
             "documents/assembly.pdf. STEP och delarnas A/B-DXF använder mm. "
-            "Verkstaden väljer maskin och bereder CAM. Hämta kaplista och beslag i bom/.\n"
+            "Verkstaden väljer maskin och bereder CAM. Hämta kaplista och beslag i bom/. "
+            "minimum_blank_* i kaplistan är färdigmått plus verkstadens kapmån. "
+            "Märk varje del med labels/part-labels.pdf.\n"
+            "I inspection/first-article-checks.csv anges mätvärde och measurement_uncertainty "
+            "i radens enhet. Hela mätintervallet ska rymmas inom angivna model_min och "
+            "model_max. LOWER_ACCEPTANCE_LIMIT har endast en nedre gräns.\n"
         ).encode()
         for name in (
             "documents/assembly-overview.pdf",
@@ -256,6 +309,20 @@ def build_furniture_review(
             "manufacturing/workshop-handoff.json",
         ):
             del files[name]
+    if identity:
+        files["README.txt"] += ("\nmanufacturing/\n" + MACHINING_NOTE).encode()
+    if result.trial_angles:
+        files["README.txt"] += (
+            "\nFölj inspection/kontrollplan.csv från offert till leverans. "
+            "Tomma kontrollfält är öppna. Ange ansvarig och underlag för varje beslut. "
+            "Ett ifyllt protokoll kan inte frisläppa en order i appen.\n"
+        ).encode()
+        if "inspection/sparkanter.csv" in files:
+            files["README.txt"] += (
+                "Mät varje markerat hörn enligt inspection/sparkanter.csv. "
+                "Mätvärde minus mätosäkerhet ska nå radens minsta mått. "
+                "Avbryt vid sprickor eller flisor.\n"
+            ).encode()
     manifest = {
         "schema_version": furniture_review_schema(workspace.design.intent.family),
         "engine_version": result.engine_version,

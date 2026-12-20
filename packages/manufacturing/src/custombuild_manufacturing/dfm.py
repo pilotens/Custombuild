@@ -7,6 +7,7 @@ from collections.abc import Iterable, Sequence
 from math import isqrt
 from typing import Any
 
+from .adapters import canonical_bookcase_design
 from .grain import stock_grain_binding_issues
 from .model import (
     DFMIssue,
@@ -78,33 +79,6 @@ def _enum_value(value: Any) -> Any:
     return getattr(value, "value", value)
 
 
-def _canonical_bookcase_design(design_result: Any) -> Any | None:
-    """Rebuild and compare topology before deriving a manufacturing support claim."""
-
-    try:
-        from custombuild_domain import BookcaseDesignSpec, build_bookcase
-
-        spec = BookcaseDesignSpec.model_validate(getattr(design_result, "spec", None))
-        canonical = build_bookcase(spec)
-    except (TypeError, ValueError):
-        return None
-    if any(
-        getattr(design_result, field, None) != getattr(canonical, field)
-        for field in (
-            "design_hash",
-            "engine_version",
-            "template_version",
-            "spec",
-            "parts",
-            "joints",
-            "assembly_graph",
-            "total_weight_g",
-        )
-    ):
-        return None
-    return canonical
-
-
 def joint_type_has_end_to_end_support(
     joint_type: Any,
     *,
@@ -156,7 +130,7 @@ def unsupported_joint_system_issues(
 
     from custombuild_domain import BOOKCASE_JOINT_SUPPORT_MATRIX, BOOKCASE_JOINT_SUPPORT_VERSION
 
-    canonical = _canonical_bookcase_design(design_result)
+    canonical = canonical_bookcase_design(design_result)
     if canonical is None:
         return (
             DFMIssue(

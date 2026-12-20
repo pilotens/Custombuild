@@ -56,7 +56,8 @@ describe("stående platsalternativ", () => {
     const next = standingFitAlternative(site, preview)!;
     expect([next.width_um, next.height_um, next.depth_um]).toEqual([4340000,2540000,280000]);
     expect([next.left_allowance_um, next.right_allowance_um, next.top_allowance_um]).toEqual([30000,30000,40000]);
-    expect(installationCarcassDimensions(next)).toEqual({width_um:4280000,height_um:2500000,depth_um:260000});
+    expect(next.rear_allowance_um).toBe(24000);
+    expect(installationCarcassDimensions(next)).toEqual({width_um:4280000,height_um:2500000,depth_um:256000});
     expect(next.surveyed_fields).toEqual([]);
     expect(standingFitAlternative(next, preview)).toBeNull();
     expect(site.left_allowance_um).toBe(20000);
